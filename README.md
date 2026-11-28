@@ -1,12 +1,12 @@
-# MansWell · v4.1.0 (Pocket + Payslip + Lens + Vault + Atlas + Voyage)
+# MansWell · v4.1.0 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
 
-## 4.1.0 · Vault opens with Tax
+## 4.1.0 · New room: Tax
 Needs the new Code.gs (paste it, then Deploy › New version; approve Drive if Google asks). New tabs VT_TaxRules, VT_Receipts, VT_Years are made on the first load.
-- Vault is open on the main page, behind the same 6-digit PIN as Pocket and Lens.
-- Tax by year of assessment: payslips count in the year they were paid (28 Dec payslip = this YA), with the payslips still to come filled in from the latest one.
-- Tax this year (live refund or bill, line by line, filing dates), Month by month (PCB against your fair share), one payslip, Year so far (the line, and what each relief is worth), Reliefs with receipts (photo to Drive › MansWell Vault › Tax YA yyyy), How it's worked out, Close the year (Form EA, EA check, copy into e-Filing, finalise with the password; filed years are locked, reopen with the password).
-- Reliefs & limits: each YA keeps its own limits and tax bands. A new year copies the year before until you change it ("YA 2027 and later" or "YA 2027 only"). Also editable in VT_TaxRules.
-- Defaults are LHDN's YA 2025/2026 limits and rates.
+- Third room on the main page (Financial, same 6-digit PIN). Laid out like Atlas: Summary · Reliefs · Settings. Years start at 2026.
+- Summary: refund or to pay, the sum from income to the result, PCB by month (tap a bar for that payslip), filing dates.
+- Payslips count in the year they were paid (the 28 Dec payslip counts in that year); payslips still to come are filled in from the latest one.
+- Reliefs: used / limit for each; + adds a receipt with a photo or a PDF (saved to Drive › MansWell Tax › YA yyyy).
+- Settings: limits per year ("and later" or "only"), tax bands and rebate, Form EA, e-Filing numbers, finalise (password; filed years are locked).
 
 ## 4.0.2 · Cash flow on Transactions
 - Money in / Money out on the Transactions page now follow the money's direction (what came in, what went out), whatever the category. Net is unchanged. Lens P&L still nets by category.

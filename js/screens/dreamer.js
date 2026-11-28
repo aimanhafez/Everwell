@@ -20,6 +20,7 @@ const ICON = {
   plane: '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>',
   book: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7h6M9 10.5h4"/>',
   images: '<rect x="3" y="5" width="14" height="12" rx="2"/><path d="M7 21h12a2 2 0 0 0 2-2V9"/><circle cx="8" cy="9.5" r="1.5"/><path d="m3 15 4-4 4 4 2-2 4 4"/>',
+  receipt: '<path d="M6 3h12v18l-2.5-1.6L13 21l-2.5-1.6L8 21l-2-1.6z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/>',
   safe: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="1.2"/><path d="M12 7.8v1.4M12 14.8v1.4M7.8 12h1.4M14.8 12h1.4M6 20v1.5M18 20v1.5"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
@@ -51,7 +52,7 @@ export function look() {
 const RMS = [
   { id: 'pocket', grp: 'Financial', name: 'Pocket', sub: 'Accounts, transactions, sweep', ic: 'wallet', pin: 1 },
   { id: 'lens', grp: 'Financial', name: 'Lens', sub: 'P&L, savings, plan, budget', ic: 'aperture', pin: 1 },
-  { id: 'vault', grp: 'Personal', name: 'Vault', sub: 'Tax, reliefs and receipts', ic: 'safe', pin: 1 },
+  { id: 'tax', grp: 'Financial', name: 'Tax', sub: 'Summary, reliefs, receipts', ic: 'receipt', pin: 1 },
   { id: 'passport', grp: 'Travel', name: 'Atlas', sub: 'Odyssey, journeys, wanderlist', ic: 'globe' },
   { id: 'logbook', grp: 'Travel', name: 'Voyage', sub: 'Itinerary, expenses, discovery', ic: 'compass' }
 ];
@@ -139,7 +140,7 @@ export const scrDreamer = {
     const OPEN = {
       pocket: () => { NAV.stack = []; Navigate('scrHome'); }, lens: () => { NAV.stack = []; Navigate('scrLensPnl'); },
       passport: () => { NAV.stack = []; Navigate('scrPpOverview'); }, logbook: () => { NAV.stack = []; Navigate('scrLbJourneys'); },
-      vault: () => { NAV.stack = []; Navigate('scrVtTax'); }
+      tax: () => { NAV.stack = []; Navigate('scrTxSummary'); }
     };
     const enter = r => { store.set('mw_room', r.id); if (r.soon) return OPEN[r.id](); if (r.pin) return fin(r, OPEN[r.id]); OPEN[r.id](); };
     if (car.at === null) { const last = RMS.findIndex(r => r.id === store.get('mw_room', 'pocket')); car.at = last >= 0 ? last : 0; }
