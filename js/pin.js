@@ -1,4 +1,4 @@
-// MansWell — 6-digit PIN for the financial rooms (Pocket, Lens). Asked every time one is opened from the main page.
+// MansWell — 6-digit PIN for the private rooms (Pocket, Lens, Vault). Asked every time one is opened from the main page.
 // The PIN is kept on this device only, as a salted SHA-256 hash. Setting it (first time, or "Forgot PIN?") needs the MansWell password.
 import { html, rerender, store } from './core.js';
 import { GUARD_PASSWORD } from './shared.js';
@@ -15,7 +15,7 @@ const saved = () => { try { const p = store.get(KEY, null); return p && p.salt &
 export const hasPin = () => !!saved();
 
 /** Ask for the PIN, then run go(). First time on this device: MansWell password, then choose a PIN twice. */
-export function askPin(room, icon, go) { gate.g = { room, icon, go, step: saved() ? 'enter' : 'pw', val: '', first: '', err: '', reset: !saved() }; rerender(); }
+export function askPin(room, icon, go, grp) { gate.g = { room, icon, go, grp: grp || 'Financial', step: saved() ? 'enter' : 'pw', val: '', first: '', err: '', reset: !saved() }; rerender(); }
 const close = () => { gate.g = null; rerender(); };
 const fail = (g, msg) => { g.err = msg; g.val = ''; g.shake = (g.shake || 0) + 1; rerender(); };
 
@@ -53,7 +53,7 @@ export function PinGate(L, ic) {
   if (!window.__pinKeys) { window.__pinKeys = 1; document.addEventListener('keydown', e => { const x = gate.g; if (!x) return; if (e.key === 'Escape') return close(); if (x.step === 'pw') return; if (/^[0-9]$/.test(e.key)) { e.preventDefault(); digit(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); digit('del'); } }); }
   if (g.step === 'pw') setTimeout(() => { const x = document.getElementById('pinPw'); if (x && document.activeElement !== x) x.focus(); }, 30);
   return html`<div class="pinx" data-t="pinGate" style=${L.style}>
-    <div class="ph"><span class="ci" onClick=${close} data-t="pinClose" aria-label="Back" dangerouslySetInnerHTML=${{ __html: ic('back', L.tx, 15) }}></span><span class="k">Financial</span><span style="width:38px"></span></div>
+    <div class="ph"><span class="ci" onClick=${close} data-t="pinClose" aria-label="Back" dangerouslySetInnerHTML=${{ __html: ic('back', L.tx, 15) }}></span><span class="k">${g.grp}</span><span style="width:38px"></span></div>
     <div class="pe"><div class="emb2" dangerouslySetInnerHTML=${{ __html: ic(g.icon, L.gold, 30, 1.1) }}></div><h2>${g.room}</h2>
       <div class=${'it' + (g.err ? ' er' : '')} data-t="pinMsg">${g.err || SUB[g.step]}</div>
       ${g.step === 'pw' ? html`<div class="pwr" key=${'s' + (g.shake || 0)}><input id="pinPw" type="password" autocomplete="current-password" placeholder="Password" data-t="pinPw" onKeyDown=${e => { if (e.key === 'Enter') password(); }} /><span class="go" onClick=${password} data-t="pinPwGo" dangerouslySetInnerHTML=${{ __html: ic('arrow', '#fff', 16, 1.8) }}></span></div>`

@@ -51,7 +51,7 @@ export function look() {
 const RMS = [
   { id: 'pocket', grp: 'Financial', name: 'Pocket', sub: 'Accounts, transactions, sweep', ic: 'wallet', pin: 1 },
   { id: 'lens', grp: 'Financial', name: 'Lens', sub: 'P&L, savings, plan, budget', ic: 'aperture', pin: 1 },
-  { id: 'vault', grp: 'Personal', name: 'Vault', sub: 'Papers and tax receipts', ic: 'safe', soon: 1 },
+  { id: 'vault', grp: 'Personal', name: 'Vault', sub: 'Tax, reliefs and receipts', ic: 'safe', pin: 1 },
   { id: 'passport', grp: 'Travel', name: 'Atlas', sub: 'Odyssey, journeys, wanderlist', ic: 'globe' },
   { id: 'logbook', grp: 'Travel', name: 'Voyage', sub: 'Itinerary, expenses, discovery', ic: 'compass' }
 ];
@@ -135,11 +135,11 @@ const pose = (off, dx) => `translateX(${off * 292 + dx}px) scale(${off === 0 && 
 export const scrDreamer = {
   view() {
     const L = look();
-    const fin = (r, go) => askPin(r.name, r.ic, go);
+    const fin = (r, go) => askPin(r.name, r.ic, go, r.grp);
     const OPEN = {
       pocket: () => { NAV.stack = []; Navigate('scrHome'); }, lens: () => { NAV.stack = []; Navigate('scrLensPnl'); },
       passport: () => { NAV.stack = []; Navigate('scrPpOverview'); }, logbook: () => { NAV.stack = []; Navigate('scrLbJourneys'); },
-      vault: () => Notify('Vault is still in development.', 'info')
+      vault: () => { NAV.stack = []; Navigate('scrVtTax'); }
     };
     const enter = r => { store.set('mw_room', r.id); if (r.soon) return OPEN[r.id](); if (r.pin) return fin(r, OPEN[r.id]); OPEN[r.id](); };
     if (car.at === null) { const last = RMS.findIndex(r => r.id === store.get('mw_room', 'pocket')); car.at = last >= 0 ? last : 0; }

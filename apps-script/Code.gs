@@ -16,6 +16,8 @@
  *
  * Helpers you can run from the editor: setDriveKey(), removeDriveKey(), showApiKey(), resetApiKey(), backupNow(), turnOnWeeklyBackup(), setupPassport(), setupVoyage()
  *
+ * 4.1.0 · Vault opens with Tax: new tabs VT_TaxRules, VT_Receipts, VT_Years; receipt photos go to Drive › "MansWell Vault".
+ *         Paste this Code.gs and Deploy › New version (approve Drive if Google asks).
  * 4.0.2 · Transactions cash flow follows the money's direction. App only.
  * 4.0.1 · Journeys main page back to its earlier look. App only (same server code as 4.0.0).
  * 4.0.0 · Big update: highlight photos (LB_Finds gets FdPhoto). Paste this Code.gs and Deploy › New version.
@@ -106,7 +108,7 @@
  *     Deploying this version asks Google for permission to use your Drive and triggers: approve it.
  */
 
-var EW_VERSION = '4.0.2';
+var EW_VERSION = '4.1.0';
 
 // Column layout of each tab. The first column is the unique key.
 var TABLES = {
@@ -143,7 +145,12 @@ var TABLES = {
   LB_Rates: { key: 'RtKey', cols: { RtKey: 's', RtTrip: 's', RtCur: 's', RtRate: 'n', RtDate: 'd' } },
   LB_Results: { key: 'RsTrip', cols: { RsTrip: 's', RsRoads: 'n', RsScenery: 'n', RsComfort: 'n', RsFood: 'n', RsValue: 'n', RsVerdict: 's', RsBack: 's', RsKmMode: 's', RsBadges: 's', RsOverall: 'n' } },
   LB_Days: { key: 'DyKey', cols: { DyKey: 's', DyTrip: 's', DyDay: 'n', DyStory: 's', DyMood: 's' } },
-  LB_Finds: { key: 'FdId', cols: { FdId: 's', FdTrip: 's', FdKind: 's', FdName: 's', FdWhere: 's', FdDay: 'n', FdNote: 's', FdLat: 'n', FdLng: 'n', FdSeq: 'n', FdProv: 's', FdPhoto: 's' } }
+  LB_Finds: { key: 'FdId', cols: { FdId: 's', FdTrip: 's', FdKind: 's', FdName: 's', FdWhere: 's', FdDay: 'n', FdNote: 's', FdLat: 'n', FdLng: 'n', FdSeq: 'n', FdProv: 's', FdPhoto: 's' } },
+  // MansWell Vault · Tax (4.1): limits and bands per year of assessment, relief receipts, Form EA and the filed state.
+  // VT_TaxRules can be edited here by hand: one row per relief (RuKind relief), tax band (band: RuFrom, RuRate %) or rebate, per RuYA.
+  VT_TaxRules: { key: 'RuKey', cols: { RuKey: 's', RuYA: 'n', RuCode: 's', RuKind: 's', RuName: 's', RuLimit: 'n', RuParent: 's', RuNote: 's', RuSrc: 's', RuSeq: 'n', RuFrom: 'n', RuRate: 'n', RuOff: 'b' } },
+  VT_Receipts: { key: 'VrId', cols: { VrId: 's', VrYA: 'n', VrDate: 'd', VrRelief: 's', VrWhat: 's', VrAmt: 'n', VrFile: 's', VrThumb: 's', VrNote: 's', VrAdded: 't' } },
+  VT_Years: { key: 'VyKey', cols: { VyKey: 's', VyYA: 'n', VyStatus: 's', VyEaInc: 'n', VyEaPcb: 'n', VyEaZakat: 'n', VyEaDone: 'b', VyRcptDone: 'b', VyFiledOn: 'd', VyResult: 'n', VyNote: 's' } }
 };
 var WRITE_ACTIONS = ['commit', 'startFresh', 'ppPhotoDel', 'lbRoute', 'lbGpxSave']; // photo and video uploads lock only around the Sheet (Drive saves run side by side)
 
@@ -245,6 +252,7 @@ var ACTIONS = {
       payslips: readTable_(ss, 'EW_Payslips'),
       lens: { settings: readTable_(ss, 'LN_Settings'), assets: readTable_(ss, 'LN_Assets'), values: readTable_(ss, 'LN_Values'), goals: readTable_(ss, 'LN_Goals'), budget: readTable_(ss, 'LN_Budget') },
       logbook: { stops: readTable_(ss, 'LB_Stops'), tracks: readTable_(ss, 'LB_Tracks'), expenses: readTable_(ss, 'LB_Expenses'), budget: readTable_(ss, 'LB_Budget'), rates: readTable_(ss, 'LB_Rates'), results: readTable_(ss, 'LB_Results'), finds: readTable_(ss, 'LB_Finds'), days: readTable_(ss, 'LB_Days'), places: placesUse_() }, driveKey: driveKey_(), // only opens videos set to "anyone with the link"; locked to your MansWell address in Google Cloud
+      vault: { rules: readTable_(ss, 'VT_TaxRules'), receipts: readTable_(ss, 'VT_Receipts'), years: readTable_(ss, 'VT_Years') },
       passport: { settings: readTable_(ss, 'PP_Settings'), places: readTable_(ss, 'PP_Places'), trips: readTable_(ss, 'PP_Trips'), stops: readTable_(ss, 'PP_Stops'), photos: readTable_(ss, 'PP_Photos') },
       serverTime: new Date().toISOString()
     };
@@ -369,6 +377,24 @@ var ACTIONS = {
     if (!row || !row.PhFile) throw new Error('Photo not found.');
     var bytes; try { bytes = DriveApp.getFileById(row.PhFile).getBlob().getBytes(); } catch (e) { throw driveErr_(e); }
     return { id: row.PhId, data: 'data:image/jpeg;base64,' + Utilities.base64Encode(bytes) };
+  },
+  /** Vault · save a receipt photo to Drive › MansWell Vault › Tax YA yyyy. Returns the Drive file id (the row is saved by commit). */
+  vtFileUp: function (ss, p) {
+    if (!p.data) throw new Error('No photo to save.');
+    var blob = Utilities.newBlob(Utilities.base64Decode(String(p.data)), 'image/jpeg', String(p.name || ('receipt-' + Date.now())) + '.jpg');
+    var folder = locked_(function () { return vtFolder_('Tax YA ' + String(p.ya || '')); }), file;
+    try { file = folder.createFile(blob); } catch (e) { throw driveErr_(e); }
+    return { file: file.getId() };
+  },
+  /** Vault · one receipt photo, full size. */
+  vtFile: function (ss, p) {
+    var bytes; try { bytes = DriveApp.getFileById(String(p.file)).getBlob().getBytes(); } catch (e) { throw driveErr_(e); }
+    return { file: String(p.file), data: 'data:image/jpeg;base64,' + Utilities.base64Encode(bytes) };
+  },
+  /** Vault · a receipt photo removed: its Drive file goes to the bin. */
+  vtFileDel: function (ss, p) {
+    try { DriveApp.getFileById(String(p.file)).setTrashed(true); } catch (e) { /* already gone */ }
+    return { ok: true };
   },
   /** Passport · delete photos: their Drive files go to the bin, their rows are removed. */
   ppPhotoDel: function (ss, p) {
@@ -588,6 +614,14 @@ function locked_(fn) { var lk = LockService.getScriptLock(); lk.waitLock(25000);
 function ppFolder_(name) {
   var root = ppRoot_();
   var clean = String(name || 'Photos').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80);
+  var sub = root.getFoldersByName(clean);
+  return sub.hasNext() ? sub.next() : root.createFolder(clean);
+}
+
+/** Vault: Drive › "MansWell Vault" › name (made the first time). Receipts stay private. */
+function vtFolder_(name) {
+  var it = DriveApp.getFoldersByName('MansWell Vault'), root = it.hasNext() ? it.next() : DriveApp.createFolder('MansWell Vault');
+  var clean = String(name || 'Tax').replace(/[\\/:*?"<>|]/g, ' ').slice(0, 80);
   var sub = root.getFoldersByName(clean);
   return sub.hasNext() ? sub.next() : root.createFolder(clean);
 }
