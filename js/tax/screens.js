@@ -77,6 +77,11 @@ const css = () => `${lensCss()}
 .txf .brow{display:grid;grid-template-columns:1fr 90px;gap:8px;margin-top:6px}
 .txf .ck{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid ${K.sep};font-size:13.5px}.txf .ck:last-child{border:0}.txf .ck i{width:20px;height:20px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1.5px ${K.mute}}.txf .ck i.on{background:${K.grn};box-shadow:none}.txf .ck>span{margin-left:auto;color:${K.sub};font-size:12.5px}
 .txf .cp{font-size:8.5px;font-weight:800;letter-spacing:1px;padding:4px 7px;border-radius:7px;box-shadow:inset 0 0 0 1px ${oa(.5)};color:${K.or};cursor:pointer;margin-left:10px!important}
+.tx .rw{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid ${K.sep};cursor:pointer;min-height:46px}.tx .rw:last-child{border:0}
+.tx .rw .t{flex:1;min-width:0}.tx .rw .a{display:flex;justify-content:space-between;font-size:13px;gap:6px}.tx .rw .a b{font-weight:600}.tx .rw .a span{color:${K.sub};font-size:11.5px;white-space:nowrap}
+.tx .stp{display:flex;align-items:center;gap:8px;flex:none}.tx .stp i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px ${K.line2};display:grid;place-items:center;font-style:normal;color:${K.or};font-weight:700;cursor:pointer;user-select:none}.tx .stp b{font-size:14px;min-width:14px;text-align:center}
+.tx .new{font-size:8px;font-weight:800;letter-spacing:.8px;padding:2px 6px;border-radius:6px;background:rgba(52,199,123,.14);color:${K.grn};margin-left:6px;vertical-align:1px}
+.tx .keep{display:flex;gap:10px;align-items:flex-start;margin:10px 12px 0;padding:12px 14px;border-radius:14px;background:rgba(233,185,73,.1);box-shadow:inset 0 0 0 1px rgba(233,185,73,.3);font-size:12.5px;line-height:1.45;color:${K.gold}}.tx .keep b{display:block;font-size:9.5px;letter-spacing:1.4px;margin-bottom:2px}.tx .keep>span{margin-top:2px}
 .tvw{position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.92);display:grid;place-items:center}.tvw img{max-width:100%;max-height:100%}.tvw .x{position:absolute;top:18px;right:16px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);cursor:pointer}
 `;
 
@@ -129,14 +134,14 @@ const kb = n => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, M
 
 function reliefOptions(y) {
   const R = E.rules(y), out = [];
-  R.top.filter(r => r.src !== 'auto').forEach(r => { out.push([r.code, r.name]); R.subs(r.code).forEach(s => out.push([s.code, '› ' + s.name])); });
+  R.top.filter(r => r.src === '' || r.src === 'pay').forEach(r => { out.push([r.code, r.name]); R.subs(r.code).forEach(s => out.push([s.code, '› ' + s.name])); });
   return out;
 }
-export function openReceipt(l, r, code) {
+export function openReceipt(l, r, code, docMode) {
   const y0 = r ? Year(r.VrDate) : ya();
   if (!canWrite(y0)) return;
   const today = Today(), def = Year(today) === y0 ? today : y0 + '-12-31';
-  const firstOwn = (E.rules(y0).top.find(x => !x.src) || {}).code;
+  const firstOwn = (E.rules(y0).top.find(x => !x.src) || {}).code, doc = docMode || !!(r && r.VrDoc);
   const f = { id: r ? r.VrId : newId('VR'), date: r ? r.VrDate : def, code: r ? r.VrRelief : code || firstOwn || '', what: r ? r.VrWhat : '', amt: r ? String(r.VrAmt) : '', note: r ? r.VrNote : '',
     file: r ? r.VrFile : '', thumb: r ? r.VrThumb : '', kind: r ? r.VrKind || (r.VrFile ? 'photo' : '') : '', name: r ? r.VrName || '' : '', size: r ? Number(r.VrSize) || 0 : 0, up: '', dropped: [] };
   const drop = () => { if (f.file) { if (r && f.file === r.VrFile) f.dropped.push(f.file); else api('vtFileDel', { file: f.file }, undefined, { quiet: true }).catch(() => {}); } f.file = ''; f.thumb = ''; f.kind = ''; f.name = ''; f.size = 0; };
@@ -154,25 +159,26 @@ export function openReceipt(l, r, code) {
     finally { f.up = ''; rerender(); }
   };
   const ok = () => {
-    const amt = round2(num(f.amt));
-    if (!(amt > 0)) return Notify('Type the amount.', 'error');
+    const amt = doc ? 0 : round2(num(f.amt));
+    if (!doc && !(amt > 0)) return Notify('Type the amount.', 'error');
+    if (doc && !f.file) return Notify('Add the photo or PDF.', 'error');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date || '')) return Notify('Choose the date.', 'error');
     if (!f.code) return Notify('Choose the relief.', 'error');
     if (f.up) return Notify('Wait for the file to finish saving.', 'error');
     const yy = Year(f.date); if (yy < FIRST) return Notify('Tax starts from 2026.', 'error'); if (!canWrite(yy)) return;
     f.dropped.forEach(id => api('vtFileDel', { file: id }, undefined, { quiet: true }).catch(() => {}));
-    const row = { VrId: f.id, VrYA: yy, VrDate: f.date, VrRelief: f.code, VrWhat: f.what.trim(), VrAmt: amt, VrFile: f.file, VrThumb: f.thumb, VrNote: f.note.trim(), VrAdded: r ? r.VrAdded : new Date().toISOString(), VrKind: f.kind, VrName: f.name, VrSize: f.size };
+    const row = { VrId: f.id, VrYA: yy, VrDate: f.date, VrRelief: f.code, VrWhat: f.what.trim(), VrAmt: amt, VrFile: f.file, VrThumb: f.thumb, VrNote: f.note.trim(), VrAdded: r ? r.VrAdded : new Date().toISOString(), VrKind: f.kind, VrName: f.name, VrSize: f.size, VrDoc: doc };
     closeSheet(l); tsave({ up: { VT_Receipts: [row] } }, r ? 'Receipt changed' : 'Receipt added', (E.reliefOf(yy, f.code) || {}).name + ' ' + n2(amt));
   };
   const del = () => { closeSheet(l); if (r.VrFile) api('vtFileDel', { file: r.VrFile }, undefined, { quiet: true }).catch(() => {}); tsave({ del: { VT_Receipts: [r.VrId] } }, 'Receipt removed', (r.VrWhat || '') + ' ' + n2(r.VrAmt)); };
-  openSheet(l, { title: r ? 'Receipt' : 'Add receipt', saveLabel: 'Save', onSave: ok,
+  openSheet(l, { title: doc ? 'Document' : r ? 'Receipt' : 'Add receipt', saveLabel: 'Save', onSave: ok,
     extra: r ? () => html`<button class="lbtnd" style="flex:0 0 110px" onClick=${del} data-t="txRcDel">Remove</button>` : null,
     body: () => html`<div class="txf" data-t="txRcForm">
-      <div class="amt"><small>RM</small><input inputmode="decimal" value=${f.amt} onInput=${e => { f.amt = e.target.value; }} data-t="txRcAmt" aria-label="Amount" /></div>
-      <div class="two"><div><div class="llab">Relief</div><select class="lin" value=${f.code} onChange=${e => { f.code = e.target.value; }} data-t="txRcRelief">${reliefOptions(Year(f.date || def)).map(([c, n]) => html`<option value=${c}>${n}</option>`)}</select></div>
+      ${doc ? html`<div class="llab" style="margin-top:2px">${(E.reliefOf(Year(f.date || def), f.code) || {}).name || ''}</div>` : html`<div class="amt"><small>RM</small><input inputmode="decimal" value=${f.amt} onInput=${e => { f.amt = e.target.value; }} data-t="txRcAmt" aria-label="Amount" /></div>`}
+      <div class="two">${doc ? null : html`<div><div class="llab">Relief</div><select class="lin" value=${f.code} onChange=${e => { f.code = e.target.value; }} data-t="txRcRelief">${reliefOptions(Year(f.date || def)).map(([c, n]) => html`<option value=${c}>${n}</option>`)}</select></div>`}
         <div><div class="llab">Date</div><input class="lin" type="date" value=${f.date} min=${FIRST + '-01-01'} onInput=${e => { f.date = e.target.value; }} data-t="txRcDate" /></div></div>
-      <div class="llab">What</div><input class="lin" value=${f.what} onInput=${e => { f.what = e.target.value; }} data-t="txRcWhat" />
-      <div class="llab">Receipt</div>
+      <div class="llab">${doc ? 'Name' : 'What'}</div><input class="lin" value=${f.what} onInput=${e => { f.what = e.target.value; }} data-t="txRcWhat" />
+      <div class="llab">${doc ? 'Document' : 'Receipt'}</div>
       <div class="att"><label>${ic('cam', K.or, 20)}${f.up === 'photo' ? 'Saving…' : 'Photo'}<input type="file" accept="image/*" onChange=${pick('photo')} data-t="txRcPhoto" /></label>
         <label>${ic('doc', K.or, 20)}${f.up === 'pdf' ? 'Saving…' : 'PDF'}<input type="file" accept="application/pdf,.pdf" onChange=${pick('pdf')} data-t="txRcPdf" /></label></div>
       ${f.file ? html`<div class="file" data-t="txRcFile">${f.kind === 'pdf' ? html`<span class="pdf">PDF</span>` : html`<img src=${f.thumb} alt="" />`}
@@ -222,38 +228,55 @@ export const scrTxSummary = {
 };
 
 /* ═════════════ 2 · Reliefs ═════════════ */
+/** Switch and count reliefs (spouse, disabled, children) are kept per year in VT_Years.VyClaims. */
+function setClaim(y, code, v) {
+  if (!canWrite(y)) return;
+  const c = { ...E.claims(y) }; if (v) c[code] = v; else delete c[code];
+  tsave({ up: { VT_Years: [E.yearRowOut(y, { VyClaims: JSON.stringify(c) })] } }, 'Claim YA ' + y, code + ' ' + (v || 0));
+}
+const Toggle = (y, r, on) => html`<span class=${'lsw' + (on ? ' on' : '')} role="switch" aria-checked=${on} onClick=${ev => { ev.stopPropagation(); setClaim(y, r.code, on ? 0 : 1); }} data-t=${'txT-' + r.code}><i></i></span>`;
+const Stepper = (y, r, n) => html`<span class="stp" onClick=${ev => ev.stopPropagation()}><i onClick=${() => n > 0 && setClaim(y, r.code, n - 1)} data-t=${'txC-' + r.code + '-minus'}>−</i><b data-t=${'txC-' + r.code}>${n}</b><i onClick=${() => setClaim(y, r.code, n + 1)} data-t=${'txC-' + r.code + '-plus'}>+</i></span>`;
+function ReliefRow(l, y, e, r) {
+  const open = () => { V.code = r.code; sub('scrTxRelief'); }, nw = r.isNew ? html`<span class="new">NEW</span>` : null;
+  if (r.src === 'flag') { const on = !!e.cl[r.code]; return html`<div class="rw" onClick=${open} data-t=${'txR-' + r.code}><div class="t"><div class="a"><b>${r.name}${nw}</b><span>${n0(r.limit)}</span></div></div>${Toggle(y, r, on)}</div>`; }
+  if (r.src === 'count') { const n = Number(e.cl[r.code]) || 0; return html`<div class="rw" onClick=${open} data-t=${'txR-' + r.code}><div class="t"><div class="a"><b>${r.name}${nw}</b><span>${n0(r.limit)} each</span></div></div>${Stepper(y, r, n)}</div>`; }
+  const u = e.used[r.code] || 0, full = r.limit > 0 && u >= r.limit - 0.004;
+  return html`<div class="rw" onClick=${open} data-t=${'txR-' + r.code}><div class="t"><div class="a"><b>${r.name}${nw}</b><span>${n0(u)} / ${n0(r.limit)}</span></div>
+    <div class=${'bar' + (full ? ' full' : '')} style="height:4px;margin-top:6px"><i style=${`width:${r.limit ? Math.min(100, u / r.limit * 100) : 0}%`}></i></div></div></div>`;
+}
+const groupsOf = R => E.GROUPS.map(([g, name]) => [name, R.top.filter(r => r.group === g)]).filter(([, list]) => list.length);
 export const scrTxReliefs = {
   view(l) {
     const y = ya(), e = E.estimate(y);
     return Page(l, 1, 'txReliefs', html`
       ${Years()}
       <div class="tot"><div><span>Claimed</span><b data-t="txClaimed">RM ${n0(e.relief)}</b></div><span class="add" onClick=${() => openReceipt(l, null)} data-t="txAdd" role="button" aria-label="Add receipt">${ic('plus', K.onAcc, 22, 2.2)}</span></div>
-      <div class="cd fl" data-t="txReliefList">${e.R.top.map(r => {
-        const u = e.used[r.code] || 0, full = r.limit > 0 && u >= r.limit - 0.004;
-        return html`<div class="rl" onClick=${() => { V.code = r.code; sub('scrTxRelief'); }} data-t=${'txR-' + r.code}>
-          <div class="t"><b>${r.name}</b><span>${n0(u)} / ${n0(r.limit)}</span></div>
-          <div class=${'bar' + (full ? ' full' : '')}><i style=${`width:${r.limit ? Math.min(100, u / r.limit * 100) : 0}%`}></i></div></div>`;
-      })}</div>`);
+      <div data-t="txReliefList">${groupsOf(e.R).map(([name, list]) => html`<div class="cap">${name}</div><div class="cd fl">${list.map(r => ReliefRow(l, y, e, r))}</div>`)}</div>`);
   }
 };
+const keepOf = (y, code) => (E.reliefOf(y, code) || {}).note || '';
 export const scrTxRelief = {
   view(l) {
     const y = ya(), e = E.estimate(y), r = e.R.reliefs.find(x => x.code === V.code), bk = html`<span class="bk" onClick=${back('scrTxReliefs')} data-t="txBack">${ic('back', K.or, 14)}Reliefs</span>`;
     if (!r) return Page(l, 1, 'txRelief', html`${bk}<div class="cd"><div class="empty">Not in YA ${y}.</div></div>`);
-    const u = r.parent ? Math.min(e.raw[r.code] || 0, r.limit) : e.used[r.code] || 0, subs = e.R.subs(r.code);
-    const rc = [r.code, ...subs.map(s => s.code)].flatMap(c => E.receiptsOf(y, c)).sort((a, b) => (a.VrDate < b.VrDate ? 1 : -1));
+    const subs = e.R.subs(r.code), u = r.parent ? Math.min(e.raw[r.code] || 0, r.limit) : e.used[r.code] || 0;
+    const all = [r.code, ...subs.map(s => s.code)].flatMap(c => E.receiptsOf(y, c)).sort((a, b) => (a.VrDate < b.VrDate ? 1 : -1));
+    const isClaim = r.src === 'flag' || r.src === 'count', n = Number(e.cl[r.code]) || 0, filed = E.isFiled(y);
+    const capTxt = r.src === 'count' ? (n === 1 ? '1 child' : n + ' children') : n0(r.limit);
+    const Row = x => html`<div class="sh" onClick=${() => openReceipt(l, x)} data-t=${'txRc-' + x.VrId}>
+      ${x.VrKind === 'pdf' ? html`<span class="th" onClick=${ev => { ev.stopPropagation(); openFile(x); }}>PDF</span>` : x.VrThumb ? html`<img class="th" src=${x.VrThumb} alt="" onClick=${ev => { ev.stopPropagation(); openFile(x); }} />` : html`<span class="th"></span>`}
+      <div class="t"><b>${x.VrWhat || r.name}</b><span>${x.VrDoc ? 'Document' : ddm(x.VrDate)}</span></div>${x.VrDoc ? null : html`<b>${n2(x.VrAmt)}</b>`}</div>`;
     return Page(l, 1, 'txRelief', html`
       ${bk}
       <div class="cap" style="margin-top:4px">${r.name} · YA ${y}</div>
-      <div class="cd big" data-t="txRUsed"><div class="v">${n0(u)} <small>/ ${n0(r.limit)}</small></div><div class=${'bar' + (r.limit && u >= r.limit ? ' full' : '')} style="height:6px"><i style=${`width:${r.limit ? Math.min(100, u / r.limit * 100) : 0}%`}></i></div></div>
-      ${subs.length ? html`<div class="cd fl">${subs.map(s => { const su = Math.min(e.raw[s.code] || 0, s.limit); return html`<div class="rl" onClick=${() => { V.code = s.code; rerender(); }} data-t=${'txR-' + s.code}><div class="t"><b>${s.name}</b><span>${n0(su)} / ${n0(s.limit)}</span></div></div>`; })}</div>` : null}
+      <div class="cd big" data-t="txRUsed"><div class="v">${n0(u)} <small>/ ${capTxt}</small></div>${isClaim ? null : html`<div class=${'bar' + (r.limit && u >= r.limit ? ' full' : '')} style="height:6px"><i style=${`width:${r.limit ? Math.min(100, u / r.limit * 100) : 0}%`}></i></div>`}</div>
+      ${r.src === 'flag' ? html`<div class="cd fl"><div class="rw"><div class="t"><div class="a"><b>Claim</b><span>${n0(r.limit)}</span></div></div>${Toggle(y, r, !!e.cl[r.code])}</div></div>` : null}
+      ${r.src === 'count' ? html`<div class="cd fl"><div class="rw"><div class="t"><div class="a"><b>Children</b><span>${n0(r.limit)} each</span></div></div>${Stepper(y, r, n)}</div></div>` : null}
+      ${r.note && r.src !== 'auto' ? html`<div class="keep" data-t="txKeep">${ic('doc', K.gold, 16)}<div><b>KEEP</b>${r.note}</div></div>` : null}
       ${r.src === 'pay' ? html`<div class="cd fl"><div class="sh" style="cursor:default"><div class="t"><b>Payslips</b><span>${e.n}${e.ahead.length ? ' + ' + e.ahead.length + ' expected' : ''}</span></div><b>${n2(e.pay[r.code] || 0)}</b></div></div>` : null}
       ${r.src === 'auto' ? null : html`
-        <div class="cd fl" data-t="txRcpts">${rc.length ? rc.map(x => html`<div class="sh" onClick=${() => openReceipt(l, x)} data-t=${'txRc-' + x.VrId}>
-            ${x.VrKind === 'pdf' ? html`<span class="th" onClick=${ev => { ev.stopPropagation(); openFile(x); }}>PDF</span>` : x.VrThumb ? html`<img class="th" src=${x.VrThumb} alt="" onClick=${ev => { ev.stopPropagation(); openFile(x); }} />` : html`<span class="th"></span>`}
-            <div class="t"><b>${x.VrWhat || (E.reliefOf(y, x.VrRelief) || {}).name}</b><span>${ddm(x.VrDate)}</span></div><b>${n2(x.VrAmt)}</b></div>`)
-          : html`<div class="empty">No receipts yet.</div>`}</div>
-        ${E.isFiled(y) ? null : html`<button class="btn" onClick=${() => openReceipt(l, null, r.code)} data-t="txRAdd">Add receipt</button>`}`}`);
+        <div class="cd fl" data-t="txRcpts">${all.length ? all.map(Row) : html`<div class="empty">${isClaim ? 'No documents yet.' : 'No receipts yet.'}</div>`}</div>
+        ${filed ? null : html`<button class="btn" onClick=${() => openReceipt(l, null, r.code, isClaim)} data-t="txRAdd">${isClaim ? 'Add document' : 'Add receipt'}</button>`}`}`);
   }
 };
 
@@ -287,17 +310,17 @@ function openLimit(l, y, code) {
 }
 function openAddRelief(l, y) {
   if (!canWrite(y)) return;
-  const rows = relRows(y), tops = rows.filter(r => r.RuKind === 'relief' && !r.RuParent && !r.RuOff), f = { name: '', amt: '', parent: '' };
+  const rows = relRows(y), tops = rows.filter(r => r.RuKind === 'relief' && !r.RuParent && !r.RuOff), f = { name: '', amt: '', group: 'life' };
   const ok = () => {
     const v = round2(num(f.amt)); if (!f.name.trim()) return Notify('Type a name.', 'error'); if (!(v > 0)) return Notify('Type the limit.', 'error');
     const code = 'c-' + Date.now().toString(36), seq = Math.max(0, ...rows.filter(r => r.RuKind === 'relief').map(r => r.RuSeq || 0)) + 1;
     closeSheet(l);
-    saveRules(y, [...rows, { RuKey: E.ruleKey(y, code), RuYA: y, RuCode: code, RuKind: 'relief', RuName: f.name.trim(), RuLimit: v, RuParent: f.parent, RuNote: '', RuSrc: '', RuSeq: seq, RuFrom: 0, RuRate: 0 }], 'Relief added YA ' + y, f.name.trim() + ' ' + n0(v));
+    saveRules(y, [...rows, { RuKey: E.ruleKey(y, code), RuYA: y, RuCode: code, RuKind: 'relief', RuName: f.name.trim(), RuLimit: v, RuParent: '', RuGroup: f.group, RuNote: '', RuSrc: '', RuSeq: seq, RuFrom: 0, RuRate: 0 }], 'Relief added YA ' + y, f.name.trim() + ' ' + n0(v));
   };
   openSheet(l, { title: 'New relief · ' + y, saveLabel: 'Add', onSave: ok, body: () => html`<div class="txf" data-t="txNrForm">
     <div class="llab">Name</div><input class="lin" value=${f.name} onInput=${e => { f.name = e.target.value; }} data-t="txNrName" />
     <div class="two"><div><div class="llab">Limit</div><input class="lin" inputmode="decimal" value=${f.amt} onInput=${e => { f.amt = e.target.value; }} data-t="txNrAmt" /></div>
-      <div><div class="llab">Inside</div><select class="lin" value=${f.parent} onChange=${e => { f.parent = e.target.value; }} data-t="txNrParent"><option value="">—</option>${tops.map(t => html`<option value=${t.RuCode}>${t.RuName}</option>`)}</select></div></div></div>` });
+      <div><div class="llab">Group</div><select class="lin" value=${f.group} onChange=${e => { f.group = e.target.value; }} data-t="txNrGroup">${E.GROUPS.map(([g, n]) => html`<option value=${g}>${n}</option>`)}</select></div></div></div>` });
 }
 function openBands(l, y) {
   if (!canWrite(y)) return;
@@ -376,15 +399,15 @@ export const scrTxSettings = {
   }
 };
 function LimRow(l, y, r, filed, isSub) {
-  return html`<div class=${'st' + (isSub ? ' sub' : '')} data-t=${'txLim-' + r.code}><span>${r.name}${r.was !== null ? html`<span class="was">WAS ${n0(r.was)}</span>` : null}</span><div><b>${n0(r.limit)}</b>${filed ? null : html`<span class="pen" onClick=${() => openLimit(l, y, r.code)} data-t=${'txLimEdit-' + r.code}>${ic('edit', K.or, 13)}</span>`}</div></div>`;
+  return html`<div class=${'st' + (isSub ? ' sub' : '')} data-t=${'txLim-' + r.code}><span>${r.name}${r.was !== null ? html`<span class="was">WAS ${n0(r.was)}</span>` : null}</span><div><b>${n0(r.limit)}${r.src === 'count' ? html`<span style=${`color:${K.sub};font-weight:500;font-size:11px`}> each</span>` : null}</b>${filed ? null : html`<span class="pen" onClick=${() => openLimit(l, y, r.code)} data-t=${'txLimEdit-' + r.code}>${ic('edit', K.or, 13)}</span>`}</div></div>`;
 }
 export const scrTxLimits = {
   view(l) {
     const y = ya(), R = E.rules(y), filed = E.isFiled(y);
     return Page(l, 2, 'txLimitsAll', html`
       <span class="bk" onClick=${back('scrTxSettings')} data-t="txBack">${ic('back', K.or, 14)}Settings</span>
-      <div class="cap" style="margin-top:4px">Limits · YA ${y}</div>
-      <div class="cd fl" data-t="txLimList">${R.top.map(r => [LimRow(l, y, r, filed), ...R.subs(r.code).map(s => LimRow(l, y, s, filed, 1))])}</div>
+      <div class="cap" style="margin-top:4px;color:${K.text}">Limits · YA ${y}</div>
+      <div data-t="txLimList">${groupsOf(R).map(([name, list]) => html`<div class="cap">${name}</div><div class="cd fl">${list.map(r => [LimRow(l, y, r, filed), ...R.subs(r.code).map(s => LimRow(l, y, s, filed, 1))])}</div>`)}</div>
       ${filed ? null : html`<button class="btn" onClick=${() => openAddRelief(l, y)} data-t="txAddRelief">Add relief</button>`}`);
   }
 };

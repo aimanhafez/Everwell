@@ -5,7 +5,7 @@ Needs the new Code.gs (paste it, then Deploy › New version; approve Drive if G
 - Third room on the main page (Financial, same 6-digit PIN). Laid out like Atlas: Summary · Reliefs · Settings. Years start at 2026.
 - Summary: refund or to pay, the sum from income to the result, PCB by month (tap a bar for that payslip), filing dates.
 - Payslips count in the year they were paid (the 28 Dec payslip counts in that year); payslips still to come are filled in from the latest one.
-- Reliefs: used / limit for each; + adds a receipt with a photo or a PDF (saved to Drive › MansWell Tax › YA yyyy).
+- Reliefs: the 24 reliefs of the YA 2026 checklist in 5 groups. Spouse / disabled are a switch, children a count, the rest fill from receipts (photo or PDF, saved to Drive › MansWell Tax › YA yyyy) or payslips. Each shows the documents to keep.
 - Settings: limits per year ("and later" or "only"), tax bands and rebate, Form EA, e-Filing numbers, finalise (password; filed years are locked).
 
 ## 4.0.2 · Cash flow on Transactions

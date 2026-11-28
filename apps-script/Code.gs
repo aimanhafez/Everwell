@@ -148,9 +148,9 @@ var TABLES = {
   LB_Finds: { key: 'FdId', cols: { FdId: 's', FdTrip: 's', FdKind: 's', FdName: 's', FdWhere: 's', FdDay: 'n', FdNote: 's', FdLat: 'n', FdLng: 'n', FdSeq: 'n', FdProv: 's', FdPhoto: 's' } },
   // MansWell Tax (4.1): limits and bands per year of assessment, relief receipts, Form EA and the filed state.
   // VT_TaxRules can be edited here by hand: one row per relief (RuKind relief), tax band (band: RuFrom, RuRate %) or rebate, per RuYA.
-  VT_TaxRules: { key: 'RuKey', cols: { RuKey: 's', RuYA: 'n', RuCode: 's', RuKind: 's', RuName: 's', RuLimit: 'n', RuParent: 's', RuNote: 's', RuSrc: 's', RuSeq: 'n', RuFrom: 'n', RuRate: 'n', RuOff: 'b' } },
-  VT_Receipts: { key: 'VrId', cols: { VrId: 's', VrYA: 'n', VrDate: 'd', VrRelief: 's', VrWhat: 's', VrAmt: 'n', VrFile: 's', VrThumb: 's', VrNote: 's', VrAdded: 't', VrKind: 's', VrName: 's', VrSize: 'n' } },
-  VT_Years: { key: 'VyKey', cols: { VyKey: 's', VyYA: 'n', VyStatus: 's', VyEaInc: 'n', VyEaPcb: 'n', VyEaZakat: 'n', VyEaDone: 'b', VyRcptDone: 'b', VyFiledOn: 'd', VyResult: 'n', VyNote: 's' } }
+  VT_TaxRules: { key: 'RuKey', cols: { RuKey: 's', RuYA: 'n', RuCode: 's', RuKind: 's', RuName: 's', RuLimit: 'n', RuParent: 's', RuNote: 's', RuSrc: 's', RuSeq: 'n', RuFrom: 'n', RuRate: 'n', RuOff: 'b', RuGroup: 's' } },
+  VT_Receipts: { key: 'VrId', cols: { VrId: 's', VrYA: 'n', VrDate: 'd', VrRelief: 's', VrWhat: 's', VrAmt: 'n', VrFile: 's', VrThumb: 's', VrNote: 's', VrAdded: 't', VrKind: 's', VrName: 's', VrSize: 'n', VrDoc: 'b' } },
+  VT_Years: { key: 'VyKey', cols: { VyKey: 's', VyYA: 'n', VyStatus: 's', VyEaInc: 'n', VyEaPcb: 'n', VyEaZakat: 'n', VyEaDone: 'b', VyRcptDone: 'b', VyFiledOn: 'd', VyResult: 'n', VyNote: 's', VyClaims: 's' } }
 };
 var WRITE_ACTIONS = ['commit', 'startFresh', 'ppPhotoDel', 'lbRoute', 'lbGpxSave']; // photo and video uploads lock only around the Sheet (Drive saves run side by side)
 
