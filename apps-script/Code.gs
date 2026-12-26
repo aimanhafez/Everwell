@@ -16,6 +16,7 @@
  *
  * Helpers you can run from the editor: setDriveKey(), removeDriveKey(), showApiKey(), resetApiKey(), backupNow(), turnOnWeeklyBackup(), setupPassport(), setupVoyage()
  *
+ * 4.2.1 · Sweep a month up to 3 days early (Sweep now); entries until its last day adjust the sweep. App only (same server code as 4.2.0).
  * 4.2.0 · Spend from Balance Sweep: EW_Transactions gets TxFund ("sweep" = paid from Balance Sweep, left out of the Lens P&L).
  *         Paste this Code.gs and Deploy › New version.
  * 4.1.0 · New room: Tax. New tabs VT_TaxRules, VT_Receipts, VT_Years; receipts (photo or PDF) go to Drive › "MansWell Tax".
@@ -110,7 +111,7 @@
  *     Deploying this version asks Google for permission to use your Drive and triggers: approve it.
  */
 
-var EW_VERSION = '4.2.0';
+var EW_VERSION = '4.2.1';
 
 // Column layout of each tab. The first column is the unique key.
 var TABLES = {

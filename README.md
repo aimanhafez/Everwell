@@ -1,4 +1,10 @@
-# MansWell · v4.2.0 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+# MansWell · v4.2.1 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+
+## 4.2.1 · Sweep early
+- Sweep now works from 3 days before a month ends (the automatic sweep still waits for the end).
+- After an early sweep the month stays open until its last day; anything added, changed or deleted in it adjusts its sweep (history shows Adjusted).
+- Close the year appears only after December has really ended.
+- App only: same Code.gs as 4.2.0.
 
 ## 4.2.0 · Spend from Balance Sweep
 Needs the new Code.gs (paste it, then Deploy › New version): EW_Transactions gets a column TxFund.

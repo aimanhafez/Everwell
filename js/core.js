@@ -3,7 +3,7 @@
 import { html, render } from './vendor/preact-htm.js';
 export { html };
 
-export const VERSION = '4.2.0';
+export const VERSION = '4.2.1';
 
 /* ───────────── Colours (same values as the Power App) ───────────── */
 export const K = {
@@ -433,6 +433,9 @@ function closedBlock(ch) {
 }
 /** Rows the Apps Script already saved (a photo upload): show them now, nothing to send. */
 export function applySaved(up) { applyLocal({ upserts: up || {}, deletes: {} }); persistCache(); }
+/** Run after every save that changes transactions (the early sweep keeps itself in step). Saves it makes pass noHook. */
+let afterSave = null;
+export const setAfterSave = fn => { afterSave = fn; };
 export async function save(ch) {
   const blocked = closedBlock(ch);
   if (blocked) { const e = new Error(blocked); e.code = 'LOCKED'; throw e; }
@@ -444,6 +447,7 @@ export async function save(ch) {
   SYNC.outbox.push({ p, tries: 0 });
   persistOutbox();
   flush();
+  if (afterSave && !ch.noHook && ((ch.up && ch.up.EW_Transactions) || (ch.del && ch.del.EW_Transactions))) setTimeout(() => afterSave(ch), 0);
   return { logged: log };
 }
 export function settingsRow(over = {}) {
