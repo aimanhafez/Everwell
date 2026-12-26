@@ -3,7 +3,7 @@
 import { html, render } from './vendor/preact-htm.js';
 export { html };
 
-export const VERSION = '4.2.1';
+export const VERSION = '4.2.2';
 
 /* ───────────── Colours (same values as the Power App) ───────────── */
 export const K = {
@@ -400,6 +400,10 @@ function applyLoaded(d) {
   G.gblCycleDay = (DB.settings && DB.settings.StCycleDay) || 28;
   const l = PLABEL(Today());
   setMonth(Year(l), Month(l));
+  // this month already swept (early): Pocket opens on the next one
+  const swept = (() => { let m = 0; try { Object.keys(JSON.parse((DB.settings && DB.settings.StSweepLog) || '{}') || {}).forEach(k => { m = Math.max(m, Number(k)); }); } catch (e) { /* */ }
+    for (const t of DB.txns) if (t.TxRef && t.TxRef.startsWith('SWEEP-')) m = Math.max(m, Number(t.TxRef.slice(6))); return m; })();
+  if (swept && swept >= perKey(Today())) { const nx = swept % 100 === 12 ? (Math.floor(swept / 100) + 1) * 100 + 1 : swept + 1; setMonth(Math.floor(nx / 100), nx % 100); }
   G.gblTxAll = false; G.gblTxFrom = G.gblFrom; G.gblTxTo = G.gblTo; G.gblTxLbl = monthLabel('mmm yyyy');
 }
 /** Shows the copy saved on this phone straight away (it is refreshed from Google right after). */
@@ -433,9 +437,6 @@ function closedBlock(ch) {
 }
 /** Rows the Apps Script already saved (a photo upload): show them now, nothing to send. */
 export function applySaved(up) { applyLocal({ upserts: up || {}, deletes: {} }); persistCache(); }
-/** Run after every save that changes transactions (the early sweep keeps itself in step). Saves it makes pass noHook. */
-let afterSave = null;
-export const setAfterSave = fn => { afterSave = fn; };
 export async function save(ch) {
   const blocked = closedBlock(ch);
   if (blocked) { const e = new Error(blocked); e.code = 'LOCKED'; throw e; }
@@ -447,7 +448,6 @@ export async function save(ch) {
   SYNC.outbox.push({ p, tries: 0 });
   persistOutbox();
   flush();
-  if (afterSave && !ch.noHook && ((ch.up && ch.up.EW_Transactions) || (ch.del && ch.del.EW_Transactions))) setTimeout(() => afterSave(ch), 0);
   return { logged: log };
 }
 export function settingsRow(over = {}) {

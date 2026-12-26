@@ -1,5 +1,5 @@
 // scrTransactions, scrTxnDetail, scrTxnEdit, scrTransfer, scrSplit
-import { isLocked, lockMsg, SWEEP_ID } from '../sweep.js';
+import { isLocked, lockMsg, lockDate, SWEEP_ID } from '../sweep.js';
 import {
   html, K, G, DB, L, R, C, I, B, Box, Card, Tog, Gal, Svg, Flow, TI, DD, heroBg, Navigate, Back, Replace, Notify, rerender, guard, save, api, SURFACE, HAIR,
   bal, acc, accByName, txn, byTxDesc, stStart, fmtD, fmtTime, Today, PLABEL, PSTART, PEND, Year, Month, addDays, addMonths, addYears, diffDays,
@@ -270,7 +270,7 @@ export const scrTxnEdit = {
     l.amt = m === 'prefill' ? (P.PfAmt > 0 ? String(P.PfAmt) : '') : m === 'new' ? '' : String(T.TxAmt);
     const openAcc = id => { const a = acc(id); return a && a.AccStatus !== 'Closed' ? a.AccName : ''; };
     l.acc = m === 'prefill' ? ((acc(P.PfAcc) || {}).AccName || '') : m === 'new' ? openAcc(G.gblAccId) : ((acc(T.TxAcc) || {}).AccName || '');
-    l.locD_teDate = m === 'prefill' ? P.PfDate : (m === 'new' || m === 'dup') ? Today() : T.TxDate;
+    l.locD_teDate = m === 'prefill' ? P.PfDate : (m === 'new' || m === 'dup') ? (isLocked(Today()) ? addDays(lockDate(), 1) : Today()) : T.TxDate; // swept early: today is closed, start in the new month
     l.txt_teDate = undefined; l.locCalOpen_teDate = false;
     l.desc = ['edit', 'dup'].includes(m) ? T.TxDesc : m === 'prefill' ? (P.PfDesc || '') : '';
     l.note = ['edit', 'dup'].includes(m) ? T.TxNote : '';

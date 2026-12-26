@@ -1,9 +1,9 @@
-# MansWell · v4.2.1 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+# MansWell · v4.2.2 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
 
-## 4.2.1 · Sweep early
+## 4.2.2 · Sweep early, straight to the new month
 - Sweep now works from 3 days before a month ends (the automatic sweep still waits for the end).
-- After an early sweep the month stays open until its last day; anything added, changed or deleted in it adjusts its sweep (history shows Adjusted).
-- Close the year appears only after December has really ended.
+- An early sweep closes the month there and then, like a month end: its last days are locked, Pocket opens on the next month, and a new transaction starts on its first day.
+- Swept December early: Close the year is available straight away.
 - App only: same Code.gs as 4.2.0.
 
 ## 4.2.0 · Spend from Balance Sweep
