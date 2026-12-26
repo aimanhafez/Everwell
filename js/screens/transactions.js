@@ -1,9 +1,9 @@
 // scrTransactions, scrTxnDetail, scrTxnEdit, scrTransfer, scrSplit
-import { isLocked, lockMsg } from '../sweep.js';
+import { isLocked, lockMsg, SWEEP_ID } from '../sweep.js';
 import {
-  html, K, G, DB, L, R, C, I, B, Box, Card, Gal, Svg, Flow, TI, DD, heroBg, Navigate, Back, Replace, Notify, rerender, guard, save, api, SURFACE, HAIR,
+  html, K, G, DB, L, R, C, I, B, Box, Card, Tog, Gal, Svg, Flow, TI, DD, heroBg, Navigate, Back, Replace, Notify, rerender, guard, save, api, SURFACE, HAIR,
   bal, acc, accByName, txn, byTxDesc, stStart, fmtD, fmtTime, Today, PLABEL, PSTART, PEND, Year, Month, addDays, addMonths, addYears, diffDays,
-  RM, sRM, Value, round2, mkTxn, txnId, nextTxSeq, CD, flowOf, catTypeOf, oa, ta } from '../core.js';
+  RM, sRM, Value, round2, mkTxn, txnId, nextTxSeq, CD, flowOf, catTypeOf, oa, ta, fromSweep } from '../core.js';
 import { TabHeader, NavBar, DetailHeader, SaveBar, DateBox, Calendar, Fab, FlowCard, MonthGrid, AuditRows } from '../shared.js';
 import { txnRow, openTxn } from './home.js';
 
@@ -173,6 +173,7 @@ export const scrTxnDetail = {
       ['Recurring', rule ? rule.RcName : ''],
       ['Payback for', (T.TxType === 'Refund' || T.TxType === 'Income') && T.TxRef && txn(T.TxRef) ? (txn(T.TxRef).TxPayee || txn(T.TxRef).TxDesc || txn(T.TxRef).TxCat) + ' · ' + RM(txn(T.TxRef).TxAmt) : ''],
       ['Paid back', paidBack ? RM(paidBack) + '  ·  your share ' + RM(T.TxAmt - paidBack) : ''],
+      ['Paid from', fromSweep(T) ? 'Balance Sweep  ·  not in the Lens P&L' : ''],
       ['Notes', T.TxNote], ['Reference', T.TxnId]
     ].filter(x => x[1]);
     const lines = DB.txns.filter(x => x.TxParent === T.TxnId);
@@ -189,8 +190,9 @@ export const scrTxnDetail = {
       if (isLocked(T.TxDate)) return Notify(lockMsg(), 'error');
       if (!l.locConfirmDel) { l.locConfirmDel = true; return; }
       const id = T.TxnId, trf = T.TxTrf;
-      const ids = DB.txns.filter(x => x.TxnId === id || x.TxParent === id || (trf && (x.TxTrf === trf || x.TxRef === trf))).map(x => x.TxnId);
-      await save({ del: { EW_Transactions: ids }, log: [{ AuAction: 'Delete', AuRef: id, AuDetail: trf ? 'Transfer ' + trf + ' (both sides)' : 'Transaction' }] });
+      const ids = DB.txns.filter(x => x.TxnId === id || x.TxParent === id || x.TxRef === 'BSPEND-' + id || (trf && (x.TxTrf === trf || x.TxRef === trf))).map(x => x.TxnId);
+      const m = /^BSPEND-(.+)$/.exec(T.TxRef || ''), paid = m ? DB.txns.find(x => x.TxnId === m[1]) : null; // a Balance Sweep leg: its expense goes back to a normal one
+      await save({ del: { EW_Transactions: ids }, up: paid ? { EW_Transactions: [{ ...paid, TxFund: '' }] } : undefined, log: [{ AuAction: 'Delete', AuRef: id, AuDetail: trf ? 'Transfer ' + trf + ' (both sides)' : 'Transaction' }] });
       l.locConfirmDel = false;
       Back();
     });
@@ -273,6 +275,7 @@ export const scrTxnEdit = {
     l.desc = ['edit', 'dup'].includes(m) ? T.TxDesc : m === 'prefill' ? (P.PfDesc || '') : '';
     l.note = ['edit', 'dup'].includes(m) ? T.TxNote : '';
     l.ref = m === 'prefill' ? (P.PfRef || '') : m === 'edit' ? (T.TxRef || '') : '';
+    l.fund = m === 'prefill' ? !!P.PfFund : T ? fromSweep(T) : false;
   },
   view(l) {
     const mode = G.gblEditMode;
@@ -285,6 +288,9 @@ export const scrTxnEdit = {
     const cross = !!l.locCat && !!ct && (income ? ct !== 'Income' : ct === 'Income');
     const crossTxt = !cross ? '' : income ? 'Lowers your ' + l.locCat + ' spending  ·  not counted as income' : 'Reduces your ' + l.locCat + ' income  ·  not counted as spending';
     const accs = DB.accounts.filter(a => a.AccStatus !== 'Closed' && a.AccType !== 'System').map(a => a.AccName).sort();
+    // Balance Sweep spend (4.2): offered when the Balance Sweep account exists; what is left counts this spend back in when editing it
+    const sweepOn = !!acc(SWEEP_ID), editingFund = l.locT && fromSweep(l.locT) && mode === 'edit';
+    const sweepLeft = sweepOn ? round2(bal(SWEEP_ID) + (editingFund ? l.locT.TxAmt : 0)) : 0;
     const accVal = l.acc || accs[0] || '';
     const seg = (t, x) => B(x, 3, 100, 32, t, { fill: l.locType === t ? K.or : 'transparent', c: l.locType === t ? K.onAcc : K.sub, r: 16, s: 9.5, id: 'seg-' + t,
       onClick: () => {
@@ -324,7 +330,11 @@ export const scrTxnEdit = {
           ${R(44, 43, 248, 1, K.line)}`, { onSelect: p => pickPayee(l, p), key: p => p.PyName })}
         ${!ps.matches.length ? L(14, 4, 276, 44, 'No payee matches. Add new payees in Settings → Payees.', { s: 8, c: K.sub, wrap: true }) : null}`,
       { fill: K.field, r: 12, b: K.or, id: 'payeeResults' }) : null}
-      ${L(0, 482, 366, 16, 'Only payees from your list can be used  ·  Settings → Payees', { s: 8, c: K.mute, a: 'c' })}`;
+      ${L(0, 482, 366, 16, 'Only payees from your list can be used  ·  Settings → Payees', { s: 8, c: K.mute, a: 'c' })}
+      ${!income && sweepOn ? Box(0, 508, 366, 60, html`
+        ${L(16, 11, 260, 18, 'From Balance Sweep', { s: 10.5, w: 6 })}
+        ${L(16, 30, 260, 16, sRM(sweepLeft) + ' left  ·  not in the P&L', { s: 8, c: K.sub })}
+        ${Tog(300, 16, 50, 28, l.fund, v => { l.fund = v; rerender(); })}`, { fill: l.fund ? K.orTint : SURFACE, r: 14, b: l.fund ? K.or : HAIR, bt: l.fund ? 1.5 : 1, id: 'fundSweep' }) : null}`;
 
     const onSave = () => guard(async () => {
       const amt = Value(l.amt);
@@ -341,17 +351,29 @@ export const scrTxnEdit = {
       if (isLocked(d) || (mode === 'edit' && isLocked(T.TxDate))) return Notify(lockMsg(), 'error');
       if (mode === 'edit' && T.TxIsSplit && Math.abs(amt - T.TxAmt) >= 0.005) return Notify('This transaction is split. Remove the split before changing the amount.', 'error');
       const dir = income ? 'In' : 'Out';
-      const detail = l.locType + ' RM ' + RM(amt).slice(3) + ' ' + cat;
+      const fund = !income && sweepOn && !!l.fund;
+      if (fund && round2(amt) > sweepLeft + 0.004) return Notify('Balance Sweep has ' + sRM(sweepLeft) + ' left.', 'error');
+      const detail = l.locType + ' RM ' + RM(amt).slice(3) + ' ' + cat + (fund ? ' · from Balance Sweep' : '');
+      /* Paid from Balance Sweep: the expense stays on its account (real money out), and a transfer Balance Sweep → that account
+         puts the same amount back, so the month's leftover and its sweep are unchanged and Balance Sweep goes down instead. */
+      const pairFor = (eid, seq) => { const ref = 'BSPEND-' + eid, trf = 'BSP-' + eid, old = DB.txns.filter(x => x.TxRef === ref), o = old.find(x => x.TxDir === 'Out'), i = old.find(x => x.TxDir === 'In');
+        const desc = 'From Balance Sweep · ' + ((l.desc || '').trim() || PAYEE || cat);
+        return [mkTxn({ ...(o || {}), TxnId: o ? o.TxnId : txnId(d, seq), TxSeq: o ? o.TxSeq : seq, TxAcc: SWEEP_ID, TxDate: d, TxType: 'Transfer', TxDir: 'Out', TxAmt: round2(amt), TxCat: 'Transfer', TxDesc: desc, TxTrf: trf, TxRef: ref }),
+          mkTxn({ ...(i || {}), TxnId: i ? i.TxnId : txnId(d, seq + 1), TxSeq: i ? i.TxSeq : seq + 1, TxAcc: a.AccId, TxDate: d, TxType: 'Transfer', TxDir: 'In', TxAmt: round2(amt), TxCat: 'Transfer', TxDesc: desc, TxTrf: trf, TxRef: ref })]; };
       if (mode === 'edit') {
-        const ups = [{ ...T, TxAcc: a.AccId, TxDate: d, TxType: l.locType, TxDir: dir, TxAmt: round2(amt), TxCat: cat, TxPayee: PAYEE, TxDesc: (l.desc || '').trim(), TxNote: l.note || '', TxRef: income ? (l.ref || '') : (T.TxType === 'Refund' || T.TxType === 'Income' ? '' : T.TxRef) }];
+        const ups = [{ ...T, TxAcc: a.AccId, TxDate: d, TxType: l.locType, TxDir: dir, TxAmt: round2(amt), TxCat: cat, TxPayee: PAYEE, TxDesc: (l.desc || '').trim(), TxNote: l.note || '', TxRef: income ? (l.ref || '') : (T.TxType === 'Refund' || T.TxType === 'Income' ? '' : T.TxRef), TxFund: fund ? 'sweep' : '' }];
         DB.txns.filter(x => x.TxParent === T.TxnId).forEach(x => ups.push({ ...x, TxAcc: a.AccId, TxDate: d, TxType: l.locType, TxDir: dir, TxPayee: PAYEE }));
-        await save({ up: { EW_Transactions: ups }, log: [{ AuAction: 'Edit transaction', AuRef: T.TxnId, AuDetail: detail }] });
+        const oldPair = DB.txns.filter(x => x.TxRef === 'BSPEND-' + T.TxnId);
+        if (oldPair.some(x => isLocked(x.TxDate))) return Notify(lockMsg(), 'error');
+        const del = fund ? [] : oldPair.map(x => x.TxnId);
+        if (fund) ups.push(...pairFor(T.TxnId, nextTxSeq()));
+        await save({ up: { EW_Transactions: ups }, del: del.length ? { EW_Transactions: del } : undefined, log: [{ AuAction: 'Edit transaction', AuRef: T.TxnId, AuDetail: detail }] });
         G.gblTxnId = T.TxnId;
       } else {
         const ts = nextTxSeq();
         const tid = txnId(d, ts);
-        const row = mkTxn({ TxnId: tid, TxSeq: ts, TxAcc: a.AccId, TxDate: d, TxType: l.locType, TxDir: dir, TxAmt: round2(amt), TxCat: cat, TxPayee: PAYEE, TxDesc: (l.desc || '').trim(), TxNote: l.note || '', TxRule: mode === 'prefill' ? G.gblPrefill.PfRule : '', TxRef: income ? (l.ref || '') : '' });
-        const up = { EW_Transactions: [row] };
+        const row = mkTxn({ TxnId: tid, TxSeq: ts, TxAcc: a.AccId, TxDate: d, TxType: l.locType, TxDir: dir, TxAmt: round2(amt), TxCat: cat, TxPayee: PAYEE, TxDesc: (l.desc || '').trim(), TxNote: l.note || '', TxRule: mode === 'prefill' ? G.gblPrefill.PfRule : '', TxRef: income ? (l.ref || '') : '', TxFund: fund ? 'sweep' : '' });
+        const up = { EW_Transactions: fund ? [row, ...pairFor(tid, ts + 1)] : [row] };
         if (mode === 'prefill' && G.gblPrefill.PfRule) {
           const r = DB.recurring.find(x => x.RcId === G.gblPrefill.PfRule);
           if (r) up.EW_Recurring = [{ ...r, RcNext: r.RcFreq === 'Weekly' ? addDays(r.RcNext, 7) : r.RcFreq === 'Yearly' ? addYears(r.RcNext, 1) : addMonths(r.RcNext, 1) }];
@@ -365,7 +387,7 @@ export const scrTxnEdit = {
     const title = mode === 'edit' ? 'Edit transaction' : mode === 'dup' ? 'Duplicate transaction' : 'New transaction';
     return html`<div>
       ${DetailHeader(title)}
-      ${Flow(0, 66, 390, 700, Box(null, 0, 366, 508, form, { st: 'overflow:visible' }), { pad: [14, 12, 16, 12], gap: 8 })}
+      ${Flow(0, 66, 390, 700, Box(null, 0, 366, !income && sweepOn ? 580 : 508, form, { st: 'overflow:visible' }), { pad: [14, 12, 16, 12], gap: 8 })}
       ${SaveBar('Save transaction', onSave, 'saveTxn')}
       ${Calendar(l, 'teDate')}
     </div>`;

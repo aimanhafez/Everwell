@@ -22,7 +22,9 @@ const YC_CSS = () => `
 
 const sweepBalance = () => round2(DB.txns.filter(t => t.TxAcc === SWEEP_ID && !t.TxParent).reduce((s, t) => s + (t.TxDir === 'In' ? t.TxAmt : -t.TxAmt), 0));
 /** Where the Balance Sweep can go: Lens Savings and Tabung (not Balance Sweep itself), or Pocket Savings/Asset categories if Lens isn't set up. */
-function targets() {
+const KEEP = { id: 'keep', a: null, name: 'Keep in Balance Sweep', sub: 'To spend next year · not in the P&L', cat: '', keep: true };
+function targets() { return [...saveTargets(), KEEP]; }
+function saveTargets() {
   const lens = DB.lnOk && E.lget('openOk', false) ? E.assets().filter(a => a.AsKind !== 'account') : [];
   if (lens.length) return lens.map(a => ({ id: a.AsId, a, name: a.AsName, sub: (E.isTabung(a) ? 'Tabung' : 'Savings') + (a.AsKind === 'category' ? '' : ' · value you update'), cat: a.AsKind === 'category' ? a.AsCat : '' }));
   return E.savCats().map(c => ({ id: 'cat:' + c, a: null, name: c, sub: 'Pocket Savings/Asset category', cat: c }));
@@ -60,7 +62,7 @@ export const scrYearClose = {
     const ok = Math.abs(left) < 0.005 && bal >= 0;
     const confirm = () => askPassword(l, 'close ' + y + ' for good', () => guard(async () => {
       const ref = 'ALLOC-' + y, rows = [], vals = [];
-      T.forEach(t => { const v = round2(num(l.alloc[t.id])); if (!v) return;
+      T.forEach(t => { const v = round2(num(l.alloc[t.id])); if (!v || t.keep) return; // kept money simply stays in Balance Sweep
         rows.push({ TxnId: 'TX-' + ref + '-' + rows.length, TxSeq: 0, TxAcc: SWEEP_ID, TxDate: ct, TxType: 'Transfer', TxDir: v > 0 ? 'Out' : 'In', TxAmt: Math.abs(v), TxCat: t.cat || '', TxPayee: '', TxDesc: 'Year-end allocation ' + y + ' → ' + t.name, TxNote: '', TxTrf: '', TxRef: ref, TxParent: '', TxIsSplit: false, TxRule: '' });
         if (t.a && t.a.AsKind === 'manual') vals.push({ VaId: 'VA-' + ref + '-' + vals.length, VaAsset: t.a.AsId, VaDate: ct, VaKind: 'add', VaAmt: v, VaNote: 'Balance Sweep ' + y });
       });
@@ -71,7 +73,7 @@ export const scrYearClose = {
       const rules = { ...R, cycle, closedThrough: ct, closed: [...new Set([...(R.closed || []).map(Number), y])].sort() };
       const up = { EW_Transactions: rows, EW_Settings: [settingsRow({ StYears: JSON.stringify(rules) })] };
       if (vals.length) up.LN_Values = vals;
-      await save({ up, log: [{ AuAction: 'Year closed', AuRef: 'YEAR-' + y, AuDetail: y + ' locked up to ' + ct + ' · ' + W2(bal) + ' allocated · ' + (y + 1) + ' months start on the ' + ord(l.day) }] });
+      await save({ up, log: [{ AuAction: 'Year closed', AuRef: 'YEAR-' + y, AuDetail: y + ' locked up to ' + ct + ' · ' + W2(bal) + ' allocated' + (num(l.alloc.keep) ? ' (' + W2(num(l.alloc.keep)) + ' kept in Balance Sweep)' : '') + ' · ' + (y + 1) + ' months start on the ' + ord(l.day) }] });
       l.done = { y, through: ct, amt: bal, day: l.day, janS: PSTART(y + 1, 1), janE: PEND(y + 1, 1), backup: '' };
       try { await api('backupNow', { label: 'year ' + y + ' closed' }); l.done.backup = 'A copy of your Sheet was saved to Drive › MansWell Backups.'; } catch (e) { l.done.backup = ''; }
       rerender();
@@ -84,12 +86,11 @@ export const scrYearClose = {
         ${Sect('1 · Allocate Balance Sweep')}
         <div class="lc" data-t="ycAlloc">
           <span class="lcap">${y} Balance Sweep</span><div class="lbig" style="font-size:26px" data-t="ycBal">${W2(bal)}</div>
-          <div class="lnote" style="margin:4px 0 8px">Decide where all of it goes. Only Savings and Tabung, never a bank account. It was already counted as savings when it was swept, so the ${y} P&L doesn't change.</div>
-          ${T.length ? T.map(t => html`<div class="yc-row"><div style="min-width:0"><div class="t">${t.name}</div><div class="s">${t.sub}</div></div>
-            <input class="lin r" inputmode="decimal" placeholder="0.00" value=${l.alloc[t.id] || ''} onInput=${e => { l.alloc[t.id] = e.target.value; rerender(); }} data-t=${'al-' + t.name} /></div>`)
-            : html`<div class="lnote">No Savings or Tabung yet. Add one on the Lens Savings page first.</div>`}
+          <div class="lnote" style="margin:4px 0 8px">Decide where all of it goes: Savings, Tabung, or keep some in Balance Sweep to spend next year. Never a bank account. It was already counted as savings when it was swept, so the ${y} P&L doesn't change.</div>
+          ${T.length < 2 ? html`<div class="lnote">No Savings or Tabung yet. Add one on the Lens Savings page, or keep it all in Balance Sweep.</div>` : null}${T.map(t => html`<div class="yc-row"><div style="min-width:0"><div class="t">${t.name}</div><div class="s">${t.sub}</div></div>
+            <input class="lin r" inputmode="decimal" placeholder="0.00" value=${l.alloc[t.id] || ''} onInput=${e => { l.alloc[t.id] = e.target.value; rerender(); }} data-t=${'al-' + t.name} /></div>`)}
           <div class="yc-tot"><span>Left to allocate</span><span style=${`color:${Math.abs(left) < 0.005 ? K.grn : K.gold}`} data-t="ycLeft">${W2(left)}</span></div>
-          ${T.length && Math.abs(left) >= 0.005 ? html`<div style=${`margin-top:8px;color:${K.or};font-size:12.5px;font-weight:600;cursor:pointer`} onClick=${() => { const t = T[0]; l.alloc[t.id] = String(round2(num(l.alloc[t.id]) + left)); rerender(); }} data-t="ycRest">Put the rest into ${T[0].name}</div>` : null}
+          ${T.length > 1 && Math.abs(left) >= 0.005 ? html`<div style=${`margin-top:8px;color:${K.or};font-size:12.5px;font-weight:600;cursor:pointer`} onClick=${() => { const t = T[0]; l.alloc[t.id] = String(round2(num(l.alloc[t.id]) + left)); rerender(); }} data-t="ycRest">Put the rest into ${T[0].name}</div>` : null}
         </div>
         ${Sect('2 · ' + (y + 1) + ' months start on')}
         <div class="lc" data-t="ycDay">

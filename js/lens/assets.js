@@ -1,15 +1,51 @@
 // MansWell · Lens · Savings & assets — opening balances confirmed once, then a roll-forward:
 // Opening + In (Pocket savings categories, Balance Sweep, or a monthly estimate) + Growth (dividends, prices) = Now.
 import { html } from '../vendor/preact-htm.js';
-import { K, DB, rerender, Today, n0, fmtD, addDays, Notify } from '../core.js';
+import { K, DB, G, rerender, Today, n0, n2, fmtD, addDays, Notify, Navigate, PSTART, PEND, perKey } from '../core.js';
 import { askPassword } from '../shared.js';
-import { SWEEP_ID, sweepAccount } from '../sweep.js';
+import { SWEEP_ID, sweepAccount, keyLabel } from '../sweep.js';
 import * as E from './engine.js';
 import { openGuide } from './guide.js';
 import { Page, Sect, iconHtml, W0, W2, UpdateNote, openSheet, closeSheet, lsave, canWrite, num, newId, Check, oa, ta } from './ui.js';
 
 const PAL = [K.or, '#FF9A4D', K.gold, K.mute, '#A3236F', K.or2, '#8A6FD1', K.sub];
 const LIQ = ['Ready now', 'Within days', 'Retirement'];
+
+/* ───── Balance Sweep money flow (4.2): this year's sweeps in and spends out. Spends are left out of the P&L. ───── */
+function sweepFlow() {
+  const k = perKey(Today()), y = Math.floor(k / 100), from = PSTART(y, 1), to = PEND(y, 12);
+  const mine = DB.txns.filter(t => t.TxAcc === SWEEP_ID && !t.TxParent);
+  const start = E.acctBal(SWEEP_ID, addDays(from, -1)), now = E.acctBal(SWEEP_ID);
+  const rows = mine.filter(t => t.TxDate >= from && t.TxDate <= to).map(t => {
+    const sp = /^BSPEND-(.+)$/.exec(t.TxRef || ''), sw = /^SWEEP-(\d{6})$/.exec(t.TxRef || ''), x = sp ? DB.txns.find(e => e.TxnId === sp[1]) : null;
+    const v = t.TxDir === 'In' ? t.TxAmt : -t.TxAmt;
+    const kind = sp ? 'spend' : sw ? 'sweep' : /^ALLOC-/.test(t.TxRef || '') ? 'alloc' : 'other';
+    const name = sp ? (x ? x.TxDesc || x.TxPayee || x.TxCat : 'Spend') : sw ? keyLabel(Number(sw[1]), true).split(' ')[0] + ' sweep' : kind === 'alloc' ? 'Year-end allocation' : t.TxDesc || t.TxType;
+    return { t, x, v, kind, name, sub: (x && x.TxCat ? x.TxCat + ' · ' : '') + fmtD(t.TxDate, 'dd mmm') };
+  }).sort((a, b) => (a.t.TxDate < b.t.TxDate ? 1 : a.t.TxDate > b.t.TxDate ? -1 : (b.t.TxSeq || 0) - (a.t.TxSeq || 0)));
+  const S = kind => rows.filter(r => r.kind === kind).reduce((s, r) => s + r.v, 0);
+  return { y, start, now, rows, swept: S('sweep'), spent: -S('spend'), other: S('alloc') + S('other') };
+}
+function spendFromSweep() {
+  G.gblEditMode = 'prefill';
+  G.gblPrefill = { PfAcc: G.gblAccId, PfType: 'Expense', PfAmt: 0, PfCat: '', PfPayee: '', PfRule: '', PfDate: Today(), PfFund: true };
+  Navigate('scrTxnEdit');
+}
+function SweepCard(l) {
+  if (!DB.accounts.some(a => a.AccId === SWEEP_ID)) return null;
+  const F = sweepFlow(), shown = l.bsAll ? F.rows : F.rows.slice(0, 8);
+  return html`${Sect('Balance Sweep', '+ Spend', spendFromSweep, 'bsSpend')}
+    <div class="lc" data-t="bsCard"><span class="lcap">Left to use · ${F.y}</span><div class="lbig" data-t="bsNow">${W2(F.now)}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);margin-top:12px;padding-top:10px;border-top:1px solid ${K.sep}">
+        <div><span class="lcap" style="font-size:8.5px">From ${F.y - 1}</span><div class="lv" data-t="bsStart">${n0(F.start)}</div></div>
+        <div><span class="lcap" style="font-size:8.5px">Swept in</span><div class="lv lup" data-t="bsIn">+${n0(F.swept)}</div></div>
+        <div><span class="lcap" style="font-size:8.5px">Spent</span><div class="lv ldn" data-t="bsOut">${F.spent ? '−' + n0(F.spent) : '0'}</div></div></div></div>
+    ${F.rows.length ? html`<div class="lc" style="padding:4px 16px" data-t="bsList">${shown.map(r => html`<div class="lr" style="grid-template-columns:auto 1fr auto;cursor:${r.x ? 'pointer' : 'default'}" onClick=${() => { if (r.x) { G.gblTxnId = r.x.TxnId; Navigate('scrTxnDetail'); } }}>
+        <span class="lib" style=${`background:${r.v >= 0 ? 'rgba(52,199,123,.12)' : 'rgba(229,72,77,.1)'};color:${r.v >= 0 ? K.grn : K.red};font-weight:700`}>${r.v >= 0 ? '+' : '−'}</span>
+        <div style="min-width:0"><div class="t" style="font-size:13.5px">${r.name}</div><div class="s">${r.sub}</div></div>
+        <div class="r ${r.v >= 0 ? 'lup' : 'ldn'}">${r.v >= 0 ? '+' : '−'}${n2(Math.abs(r.v))}</div></div>`)}
+      ${F.rows.length > 8 ? html`<div style=${`text-align:center;padding:10px 0 6px;color:${K.or};font-size:12.5px;font-weight:600;cursor:pointer`} onClick=${() => { l.bsAll = !l.bsAll; rerender(); }}>${l.bsAll ? 'Show less' : 'Show all ' + F.rows.length}</div>` : null}</div>` : null}`;
+}
 const LIQ_S = ['Cash you can use today', 'A few days to withdraw or sell', 'Mostly locked until retirement'];
 const dmy = d => fmtD(d, 'dd mmm yyyy');
 
@@ -234,7 +270,8 @@ export const scrLensAssets = {
         const s = r.a.AsKind === 'manual' ? (lastSet ? 'Last value ' + dmy(lastSet.VaDate) + (r.ps ? ' · payslips since' : r.est ? ' · estimated since' : '') : 'Opening value' + (r.ps ? ' · grows from payslips' : r.est ? ' · estimated since' : ' only')) : lastSet ? 'Value updated ' + dmy(lastSet.VaDate) : lastAdd ? 'Last dividend ' + dmy(lastAdd.VaDate) : r.ps ? 'Grows from payslips and Pocket · add dividends when credited' : 'Moves with Pocket · add dividends when credited';
         const stale = r.a.AsKind === 'manual' && (age === null || age > 120);
         return html`<div class="lr" style="grid-template-columns:1fr auto"><div><div class="t">${r.a.AsName}</div><div class=${'s' + (stale ? ' lgd' : '')}>${s}</div></div>
-          <button class="lbtn o" style="padding:6px 12px" onClick=${() => updateValue(l, r.a, r.a.AsKind === 'category' && !lastSet ? 'add' : 'value')} data-t=${'upd-' + r.a.AsName}>${r.a.AsKind === 'category' && !lastSet ? 'Add' : 'Update'}</button></div>`; })}</div>` : null}`;
+          <button class="lbtn o" style="padding:6px 12px" onClick=${() => updateValue(l, r.a, r.a.AsKind === 'category' && !lastSet ? 'add' : 'value')} data-t=${'upd-' + r.a.AsName}>${r.a.AsKind === 'category' && !lastSet ? 'Add' : 'Update'}</button></div>`; })}</div>` : null}
+      ${SweepCard(l)}`;
     return Page(l, 1, kids, 'lensAssets', () => openGuide(l, 'assets'));
   }
 };

@@ -1,4 +1,11 @@
-# MansWell · v4.1.0 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+# MansWell · v4.2.0 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+
+## 4.2.0 · Spend from Balance Sweep
+Needs the new Code.gs (paste it, then Deploy › New version): EW_Transactions gets a column TxFund.
+- New expense in Pocket: a "From Balance Sweep" switch. The expense stays on its account; a transfer Balance Sweep → that account puts the amount back, so Balance Sweep goes down and the month's sweep is unchanged.
+- These spends are left out of the Lens P&L, savings rate, monthly status and Budget.
+- Lens › Savings: a Balance Sweep card under "Keep values fresh": left to use, carried from last year, swept in, spent, and every line (+ Spend to add one).
+- Close the year: "Keep in Balance Sweep" lets part of it stay there for next year.
 
 ## 4.1.0 · New room: Tax
 Needs the new Code.gs (paste it, then Deploy › New version; approve Drive if Google asks). New tabs VT_TaxRules, VT_Receipts, VT_Years are made on the first load.

@@ -16,6 +16,8 @@
  *
  * Helpers you can run from the editor: setDriveKey(), removeDriveKey(), showApiKey(), resetApiKey(), backupNow(), turnOnWeeklyBackup(), setupPassport(), setupVoyage()
  *
+ * 4.2.0 · Spend from Balance Sweep: EW_Transactions gets TxFund ("sweep" = paid from Balance Sweep, left out of the Lens P&L).
+ *         Paste this Code.gs and Deploy › New version.
  * 4.1.0 · New room: Tax. New tabs VT_TaxRules, VT_Receipts, VT_Years; receipts (photo or PDF) go to Drive › "MansWell Tax".
  *         Paste this Code.gs and Deploy › New version (approve Drive if Google asks).
  * 4.0.2 · Transactions cash flow follows the money's direction. App only.
@@ -108,7 +110,7 @@
  *     Deploying this version asks Google for permission to use your Drive and triggers: approve it.
  */
 
-var EW_VERSION = '4.1.0';
+var EW_VERSION = '4.2.0';
 
 // Column layout of each tab. The first column is the unique key.
 var TABLES = {
@@ -117,7 +119,7 @@ var TABLES = {
   EW_Categories: { key: 'CatId', cols: { CatId: 's', CatSeq: 'n', CatName: 's', CatType: 's', CatPL: 's', CatFixed: 's', CatEss: 's', CatBudget: 'b', CatColor: 's', CatActive: 'b' } },
   EW_Payees: { key: 'PyName', cols: { PyName: 's', PyCat: 's' } },
   EW_Recurring: { key: 'RcId', cols: { RcId: 's', RcSeq: 'n', RcName: 's', RcAcc: 's', RcType: 's', RcAmt: 'n', RcCat: 's', RcPayee: 's', RcFreq: 's', RcNext: 'd', RcMode: 's', RcActive: 'b' } },
-  EW_Transactions: { key: 'TxnId', cols: { TxnId: 's', TxSeq: 'n', TxAcc: 's', TxDate: 'd', TxType: 's', TxDir: 's', TxAmt: 'n', TxCat: 's', TxPayee: 's', TxDesc: 's', TxNote: 's', TxTrf: 's', TxRef: 's', TxParent: 's', TxIsSplit: 'b', TxRule: 's' } },
+  EW_Transactions: { key: 'TxnId', cols: { TxnId: 's', TxSeq: 'n', TxAcc: 's', TxDate: 'd', TxType: 's', TxDir: 's', TxAmt: 'n', TxCat: 's', TxPayee: 's', TxDesc: 's', TxNote: 's', TxTrf: 's', TxRef: 's', TxParent: 's', TxIsSplit: 'b', TxRule: 's', TxFund: 's' } },
   EW_ActivityLog: { key: 'AuId', cols: { AuId: 's', AuWhen: 't', AuAction: 's', AuRef: 's', AuDetail: 's' } },
   // Dreamer: what Import remembers, shared by every device
   SYS_ImportMap: { key: 'MapKey', cols: { MapKey: 's', MapKind: 's', MapFrom: 's', MapTo: 's', MapWhen: 't' } },

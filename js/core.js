@@ -3,7 +3,7 @@
 import { html, render } from './vendor/preact-htm.js';
 export { html };
 
-export const VERSION = '4.1.0';
+export const VERSION = '4.2.0';
 
 /* ───────────── Colours (same values as the Power App) ───────────── */
 export const K = {
@@ -179,6 +179,10 @@ export function catTypeOf(name) {
   if (catMapSrc !== DB.categories || catMapRev !== DBREV) { catMapSrc = DB.categories; catMapRev = DBREV; catMap = new Map((DB.categories || []).map(c => [c.CatName, c.CatType])); }
   return catMap.get(name);
 }
+/** Paid from Balance Sweep (4.2): real money out of the account, but money saved in an earlier month, so Lens leaves it out of the P&L. */
+export const fromSweep = t => t.TxFund === 'sweep';
+/** Ids of sweep-funded transactions, so their split lines are left out too. */
+export const sweepFundedIds = () => new Set(DB.txns.filter(fromSweep).map(t => t.TxnId));
 export function flowOf(t) {
   const T = t.TxType;
   if (t.TxIsSplit || (T !== 'Income' && T !== 'Expense' && T !== 'Refund')) return null;
@@ -714,6 +718,6 @@ export function icon(name) {
 
 /** A full transaction row with every column filled in. */
 export function mkTxn(f) {
-  return { TxnId: '', TxSeq: 0, TxAcc: '', TxDate: Today(), TxType: 'Expense', TxDir: 'Out', TxAmt: 0, TxCat: '', TxPayee: '', TxDesc: '', TxNote: '', TxTrf: '', TxRef: '', TxParent: '', TxIsSplit: false, TxRule: '', ...f };
+  return { TxnId: '', TxSeq: 0, TxAcc: '', TxDate: Today(), TxType: 'Expense', TxDir: 'Out', TxAmt: 0, TxCat: '', TxPayee: '', TxDesc: '', TxNote: '', TxTrf: '', TxRef: '', TxParent: '', TxIsSplit: false, TxRule: '', TxFund: '', ...f };
 }
 export const txnId = (date, seq) => 'TXN-' + Year(date) + '-' + String(seq).padStart(6, '0');

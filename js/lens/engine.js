@@ -1,7 +1,7 @@
 // MansWell · Lens engine. Pure calculations: reads Pocket's data (never writes it) and Lens's own LN_ tabs.
 // Money is counted the way Pocket counts it (flowOf): the category decides the side, transfers and split parents
 // are left out, paybacks net off inside their category. Months are Pocket's financial months (cycle day).
-import { DB, Today, perKey, PSTART, PEND, addDays, addMonths, D, round2, flowOf, catTypeOf, stStart, MON, DBREV } from '../core.js';
+import { DB, Today, perKey, PSTART, PEND, addDays, addMonths, D, round2, flowOf, catTypeOf, stStart, MON, DBREV, fromSweep, sweepFundedIds } from '../core.js';
 import { kwspFlows, hasPayslips, monthPay } from '../payslip-data.js';
 
 /* ───────── settings (LN_Settings: one row per key, JSON value) ───────── */
@@ -45,8 +45,9 @@ function sigOf() { return DBREV + '|' + DB.txns.length + '|' + DB.categories.len
 function byMonth() {
   const sig = sigOf();
   if (pnlMemo.sig === sig) return pnlMemo.by;
-  const by = {};
+  const by = {}, fund = sweepFundedIds();
   for (const t of DB.txns) {
+    if (fromSweep(t) || (t.TxParent && fund.has(t.TxParent))) continue; // paid from Balance Sweep: not in the P&L (shown on Savings)
     const f = flowOf(t); if (!f || !f.v) continue;
     const k = perKey(t.TxDate), cat = t.TxCat || 'Uncategorised';
     const m = by[k] || (by[k] = { inc: {}, sav: {}, exp: {} });
