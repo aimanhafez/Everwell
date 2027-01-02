@@ -3,7 +3,7 @@
 import { html, render } from './vendor/preact-htm.js';
 export { html };
 
-export const VERSION = '4.2.2';
+export const VERSION = '4.2.3';
 
 /* ───────────── Colours (same values as the Power App) ───────────── */
 export const K = {
@@ -183,6 +183,8 @@ export function catTypeOf(name) {
 export const fromSweep = t => t.TxFund === 'sweep';
 /** Ids of sweep-funded transactions, so their split lines are left out too. */
 export const sweepFundedIds = () => new Set(DB.txns.filter(fromSweep).map(t => t.TxnId));
+/** A Balance Sweep row: sweep-funded spending (and its split lines), its two transfer legs, and month-end sweeps. */
+export const sweepRow = (t, fund) => fromSweep(t) || /^(BSPEND|SWEEP)-/.test(t.TxRef || '') || (!!t.TxParent && !!fund && fund.has(t.TxParent));
 export function flowOf(t) {
   const T = t.TxType;
   if (t.TxIsSplit || (T !== 'Income' && T !== 'Expense' && T !== 'Refund')) return null;
@@ -195,8 +197,9 @@ export function flowOf(t) {
 /** Money in / money out between two dates, netted by category side */
 export function flowSum(from = G.gblFrom, to = G.gblTo) {
   let In = 0, Out = 0;
+  const fund = sweepFundedIds();
   for (const t of DB.txns) {
-    if (t.TxDate < from || t.TxDate > to) continue;
+    if (t.TxDate < from || t.TxDate > to || sweepRow(t, fund)) continue;
     const f = flowOf(t); if (!f) continue;
     if (f.side === 'In') In += f.v; else Out += f.v;
   }
@@ -205,9 +208,9 @@ export function flowSum(from = G.gblFrom, to = G.gblTo) {
 /** Money out split into spending (Expense categories) and saving (Savings/Asset categories) */
 export function flowSplit(from = G.gblFrom, to = G.gblTo) {
   let In = 0, Exp = 0, Sav = 0;
-  const byInc = {};
+  const byInc = {}, fund = sweepFundedIds();
   for (const t of DB.txns) {
-    if (t.TxDate < from || t.TxDate > to) continue;
+    if (t.TxDate < from || t.TxDate > to || sweepRow(t, fund)) continue;
     const f = flowOf(t); if (!f) continue;
     if (f.side === 'In') { In += f.v; byInc[t.TxCat] = (byInc[t.TxCat] || 0) + f.v; }
     else if (catTypeOf(t.TxCat) === 'Savings/Asset') Sav += f.v; else Exp += f.v;
@@ -235,9 +238,9 @@ export function psum(type, from = G.gblFrom, to = G.gblTo) {
 }
 /** Spending by category for the selected month (net of any money back into that category), biggest first */
 export function catSpend(from = G.gblFrom, to = G.gblTo) {
-  const by = {};
+  const by = {}, fund = sweepFundedIds();
   for (const t of DB.txns) {
-    if (t.TxDate < from || t.TxDate > to) continue;
+    if (t.TxDate < from || t.TxDate > to || sweepRow(t, fund)) continue;
     const f = flowOf(t);
     if (f && f.side === 'Out') by[t.TxCat] = (by[t.TxCat] || 0) + f.v;
   }

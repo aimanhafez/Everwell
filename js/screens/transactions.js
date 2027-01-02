@@ -3,7 +3,7 @@ import { isLocked, lockMsg, lockDate, SWEEP_ID } from '../sweep.js';
 import {
   html, K, G, DB, L, R, C, I, B, Box, Card, Tog, Gal, Svg, Flow, TI, DD, heroBg, Navigate, Back, Replace, Notify, rerender, guard, save, api, SURFACE, HAIR,
   bal, acc, accByName, txn, byTxDesc, stStart, fmtD, fmtTime, Today, PLABEL, PSTART, PEND, Year, Month, addDays, addMonths, addYears, diffDays,
-  RM, sRM, Value, round2, mkTxn, txnId, nextTxSeq, CD, flowOf, catTypeOf, oa, ta, fromSweep } from '../core.js';
+  RM, sRM, Value, round2, mkTxn, txnId, nextTxSeq, CD, flowOf, catTypeOf, oa, ta, fromSweep, sweepRow, sweepFundedIds } from '../core.js';
 import { TabHeader, NavBar, DetailHeader, SaveBar, DateBox, Calendar, Fab, FlowCard, MonthGrid, AuditRows } from '../shared.js';
 import { txnRow, openTxn } from './home.js';
 
@@ -18,7 +18,10 @@ export const scrTransactions = {
   },
   view(l) {
     const q = l.q || '';
+    // Balance Sweep rows show only when an account is picked; their spending never counts in an account's cash flow
+    const fund = sweepFundedIds();
     const F = DB.txns.filter(t => !t.TxParent && t.TxType !== 'Opening Balance' &&
+      (l.locTxAcc || !sweepRow(t, fund)) &&
       ((!l.locTxAcc && !(t.TxType === 'Transfer' && t.TxDir === 'In')) || (l.locTxAcc && t.TxAcc === l.locTxAcc)) &&
       (G.gblTxAll || (t.TxDate >= G.gblTxFrom && t.TxDate <= G.gblTxTo)) &&
       (l.locTxType === 'All' || t.TxType === l.locTxType || (l.locTxType === 'Expense' && t.TxType === 'Refund')) &&
@@ -26,6 +29,7 @@ export const scrTransactions = {
       (!q || incl(t.TxDesc, q) || incl(t.TxPayee, q) || incl(t.TxCat, q) || incl(t.TxnId, q)));
     let inV = 0, outV = 0;
     for (const t of F) {
+      if (l.locTxAcc !== SWEEP_ID && (fromSweep(t) || /^BSPEND-/.test(t.TxRef || ''))) continue;
       if (t.TxType === 'Transfer') { if (l.locTxAcc) { if (t.TxDir === 'In') inV += t.TxAmt; else outV += t.TxAmt; } continue; }
       // a split counts by its lines (each line has its own category)
       const parts = t.TxIsSplit ? DB.txns.filter(x => x.TxParent === t.TxnId && (l.locTxCat === 'All' || x.TxCat === l.locTxCat || t.TxCat === l.locTxCat)) : [t];

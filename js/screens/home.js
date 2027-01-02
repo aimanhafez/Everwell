@@ -2,7 +2,7 @@
 import {
   html, K, G, DB, L, R, C, I, B, Box, Card, Gal, Svg, Flow, heroBg, Navigate, rerender,
   bal, psum, flowSum, flowSplit, catSpend, acc, byTxDesc, dueCount, lowBal, stStart, fmtD, Today, PLABEL, Year, Month, diffDays, minD,
-  RM, sRM, n0, pct, PALETTE, esc, monthLabel, resetTxPeriodToMonth, round2, fs, ta } from '../core.js';
+  RM, sRM, n0, pct, PALETTE, esc, monthLabel, resetTxPeriodToMonth, round2, fs, ta, sweepRow, sweepFundedIds } from '../core.js';
 import { TabHeader, NavBar, Fab, PeriodCard, FlowCard, SectionHead } from '../shared.js';
 import { addDays as addD, addMonths as addM, PSTART as PST, Day as DayOf, D as mkD, perKey } from '../core.js';
 
@@ -89,10 +89,11 @@ export const scrHome = {
     const spend = catSpend();
     const SP = spendParts(spend);
     const SPL = flowSplit();
-    const recent = DB.txns.filter(t => !t.TxParent && !(t.TxType === 'Transfer' && t.TxDir === 'In') && t.TxType !== 'Opening Balance' && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo).sort(byTxDesc).slice(0, 10);
+    const fund = sweepFundedIds(), own = DB.txns.filter(t => !sweepRow(t, fund)); // Balance Sweep has its own list (Lens Savings)
+    const recent = own.filter(t => !t.TxParent && !(t.TxType === 'Transfer' && t.TxDir === 'In') && t.TxType !== 'Opening Balance' && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo).sort(byTxDesc).slice(0, 10);
 
     // insights
-    const exps = DB.txns.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType === 'Expense').sort((a, b) => b.TxAmt - a.TxAmt);
+    const exps = own.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType === 'Expense').sort((a, b) => b.TxAmt - a.TxAmt);
     const big = exps[0];
     const topCat = spend[0];
     const daysSoFar = G.gblFrom > Today() ? 0 : Math.max(diffDays(G.gblFrom, minD(G.gblTo, Today())) + 1, 1);
@@ -101,7 +102,7 @@ export const scrHome = {
       const spentDays = new Set(exps.map(t => t.TxDate));
       for (let i = 0; i < daysSoFar; i++) { const [y, m, d] = G.gblFrom.split('-').map(Number); const dt = new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10); if (!spentDays.has(dt)) noSpend++; }
     }
-    const used = DB.accounts.filter(a => a.AccStatus !== 'Closed').map(a => ({ ...a, Cnt: DB.txns.filter(t => t.TxAcc === a.AccId && !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType !== 'Opening Balance').length })).sort((a, b) => b.Cnt - a.Cnt)[0];
+    const used = DB.accounts.filter(a => a.AccStatus !== 'Closed').map(a => ({ ...a, Cnt: own.filter(t => t.TxAcc === a.AccId && !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType !== 'Opening Balance').length })).sort((a, b) => b.Cnt - a.Cnt)[0];
     const tile = (x, y, ic, icC, cap, val, sub, id) => Card(x, y, 178, 92, html`
       ${C(12, 12, 28, K.field)}${I(17, 17, 18, 18, ic, icC, { pad: 1 })}
       ${L(48, 19, 122, 14, cap, { s: 7.5, w: 6, c: K.sub })}

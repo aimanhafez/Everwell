@@ -508,10 +508,10 @@ export const scrAnalysisFull = {
     const spend = catSpend();
     const top5 = spend.slice(0, 5);
     const spendTot = round2(spend.reduce((s, x) => s + x.Amt, 0));
-    const pay = DB.payees.map(p => ({ ...p, Amt: round2(DB.txns.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType === 'Expense' && t.TxPayee === p.PyName).reduce((s, t) => s + t.TxAmt, 0)) }))
+    const pay = DB.payees.map(p => ({ ...p, Amt: round2(DB.txns.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxType === 'Expense' && t.TxPayee === p.PyName && t.TxFund !== 'sweep').reduce((s, t) => s + t.TxAmt, 0)) }))
       .filter(p => p.Amt > 0).sort((a, b) => b.Amt - a.Amt).slice(0, 5).map((p, i) => ({ Rk: i + 1, Nm: p.PyName, Amt: p.Amt }));
     const payMax = Math.max(...pay.map(p => p.Amt), 1);
-    const tbl = spend.map(c => ({ ...c, Cnt: DB.txns.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxCat === c.CatName && t.TxType === 'Expense').length }));
+    const tbl = spend.map(c => ({ ...c, Cnt: DB.txns.filter(t => !t.TxIsSplit && t.TxDate >= G.gblFrom && t.TxDate <= G.gblTo && t.TxCat === c.CatName && t.TxType === 'Expense' && t.TxFund !== 'sweep').length }));
     const sy = Year(stStart() || Today());
     const years = [];
     for (let y = sy - 1; y <= Year(Today()) + 1; y++) { const t = catTotals(k => Math.floor(k / 100) === y); if (t.In + t.Out > 0) years.push({ Y: y, I: t.In, O: t.Out }); }

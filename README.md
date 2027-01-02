@@ -1,4 +1,10 @@
-# MansWell · v4.2.2 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+# MansWell · v4.2.3 (Pocket + Payslip + Lens + Tax + Atlas + Voyage)
+
+## 4.2.3 · Balance Sweep stays out of Pocket's cash flow
+
+- Transactions (Account: All) no longer lists Balance Sweep spending or sweep transfers. Pick Balance Sweep or a bank account to see them.
+- Money Out, the spending ring and recent activity on Pocket Home leave Balance Sweep spending out. Account balances are unchanged.
+- App only: `Code.gs` is the same server code as 4.2.0.
 
 ## 4.2.2 · Sweep early, straight to the new month
 - Sweep now works from 3 days before a month ends (the automatic sweep still waits for the end).

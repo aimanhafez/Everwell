@@ -16,6 +16,7 @@
  *
  * Helpers you can run from the editor: setDriveKey(), removeDriveKey(), showApiKey(), resetApiKey(), backupNow(), turnOnWeeklyBackup(), setupPassport(), setupVoyage()
  *
+ * 4.2.3 · Pocket leaves Balance Sweep rows and spending out of Transactions, Home and cash flow. App only (same server code as 4.2.0).
  * 4.2.2 · An early sweep closes the month there and then; Pocket moves straight to the next month and Close the year is available. App only (same server code as 4.2.0).
  * 4.2.1 · Sweep a month up to 3 days early (Sweep now). App only.
  * 4.2.0 · Spend from Balance Sweep: EW_Transactions gets TxFund ("sweep" = paid from Balance Sweep, left out of the Lens P&L).
@@ -112,7 +113,7 @@
  *     Deploying this version asks Google for permission to use your Drive and triggers: approve it.
  */
 
-var EW_VERSION = '4.2.2';
+var EW_VERSION = '4.2.3';
 
 // Column layout of each tab. The first column is the unique key.
 var TABLES = {
